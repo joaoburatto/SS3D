@@ -41,6 +41,21 @@ namespace SS3D.Systems.Entities.Editor
             "Assets/Art/Sound/World/Destruction/TG/MeteorImpact.ogg",
             "Assets/Art/Sound/Items/Weapons/Explosive/TG/TerminalInsertDisc.ogg",
             "Assets/Art/Sound/Items/Weapons/Explosive/TG/Timer.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalOn.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalOff.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalButton01.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalButton02.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalButton03.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalButton04.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalButton05.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalButton06.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalButton07.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/TerminalButton08.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/DeniedBeep.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/SynthYes.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/BuzzSigh.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/Ping.ogg",
+            "Assets/Art/Sound/UI/Comms/TG/Announce.ogg",
         };
 
         /// <summary>Registers every clip in <see cref="Paths"/>. Returns how many.</summary>

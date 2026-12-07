@@ -30,6 +30,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 095f3381b605483fac9e7eee7f44641a
+    m_Address: TerminalOn
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 09ad8913c71d4afdaa1fbd3e20db5243
     m_Address: DisposalFlush
     m_ReadOnly: 0
@@ -50,8 +55,23 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 136846dc5d364ce9885822efc679ae4c
+    m_Address: SynthYes
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 138d84b5a26140d3903b878f1b001564
     m_Address: Assets/Art/Sound/Entities/Humanoids/Human/Vocal/Choke&Gasp/MaleGasp1.mp3
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 14b0019f6e404636967eeac3a349c49b
+    m_Address: TerminalButton03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 18fbbc02ef1e456ebd89b47555782f31
+    m_Address: TerminalButton04
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -127,6 +147,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3d623a2657684836a1eb47a19683c415
     m_Address: TgExplosion1
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3e1e6f04e14f4bb69f2a3ecc46b23b8a
+    m_Address: BuzzSigh
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -210,6 +235,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 660a5e8769d84d71ae4c49083d338031
+    m_Address: TerminalButton08
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 66a2a83e955f4ece815b33d8fe1d684f
     m_Address: Rustle5
     m_ReadOnly: 0
@@ -260,6 +290,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 87693ed5051c4a09aad494a8896ae8c3
+    m_Address: TerminalButton02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 88c2ffcafae7ab51bb740ba19bfe36a5
     m_Address: ExplosionSmallFar
     m_ReadOnly: 0
@@ -292,6 +327,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9a421338a7be4a6ba77db18a9f4235fb
     m_Address: GlassKnock
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9a9c018cb648483fbd461526d38d5d41
+    m_Address: Ping
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -405,6 +445,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c499a87e44cb4b7081e499b6a28c1dd8
+    m_Address: TerminalButton07
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c50acd8697e7d984fa5aa2ccdbbe0ef2
     m_Address: FlashlightOn
     m_ReadOnly: 0
@@ -412,6 +457,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c71b390cba490a1af818076d0edd59f2
     m_Address: NukeWireCut
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c8224ad691724e258348e5d92eb3c82d
+    m_Address: TerminalButton06
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -452,6 +502,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d6baab8c168a439ba6e13e00d7941e2e
     m_Address: Assets/Art/Sound/World/Fluids/Blood1.ogg
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d9993f151949408bae8e18ffd3be93d5
+    m_Address: TerminalButton05
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -505,6 +560,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: eadc679df27245caa064304fb3c7408e
+    m_Address: DeniedBeep
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ec8b849764a7e9147b2a565f81a1ca42
     m_Address: Assets/Art/Sound/World/Music/title1.ogg
     m_ReadOnly: 0
@@ -525,13 +585,28 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fa46436ad922417084f72550663ec51e
+    m_Address: TerminalOff
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fc2485e75c5d3ab4e86e814043c9e9cb
     m_Address: Assets/Art/Sound/World/Airlocks/AirlockClose.ogg
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fcbca51047e940b1a560b931bde7f1ea
+    m_Address: TerminalButton01
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fd331e360db5fbb448e66367e41d1893
     m_Address: Assets/Art/Sound/World/Music/title3.ogg
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fd8d38875eb44a4da47354aa57e831aa
+    m_Address: Announce
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
