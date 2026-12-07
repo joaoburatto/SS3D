@@ -119,7 +119,9 @@ thud when the wreckage lands.
 
 **One blast is one event.** An explosion reads as a single dominant boom with a short tail of nearby
 debris, never a full break sound for every wall it took out. Far away, it's a distant rumble rather
-than a quieter copy of the same boom.
+than a quieter copy of the same boom. Farther still, a big blast is only its echo through the hull,
+heard across the station at a low, even volume; a small one isn't heard that far. A nuclear device
+going off plays that echo to everyone, as /tg/'s cinematic does.
 
 **Thrown and dropped items sound like their material too,** with restraint: a breach blowing a room's
 loose items around should rattle, not become a wall of clatter.

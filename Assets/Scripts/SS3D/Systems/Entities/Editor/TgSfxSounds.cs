@@ -9,7 +9,9 @@ namespace SS3D.Systems.Entities.Editor
     /// Registers the /tg/station SFX that code plays by id (Tools/sound-bible/sfx-choices.json, the owner's picks) in the
     /// Sounds database. Clips that only an asset references, such as ambience tracks, need no entry. Idempotent; add a
     /// clip's path here when a change starts playing it by id. It lives in this editor assembly because registering
-    /// needs the Addressables editor API (<see cref="ImportedItemPrefab.RegisterSound"/>).
+    /// needs the Addressables editor API (<see cref="ImportedItemPrefab.RegisterSound"/>). A clip whose file name
+    /// already names another asset's reference (SS3D's own <c>Explosion1</c>, the <c>IonRifle</c> item) registers as
+    /// <c>Tg</c> plus its file name (<see cref="ReferenceName"/>).
     /// </summary>
     public static class TgSfxSounds
     {
@@ -26,6 +28,19 @@ namespace SS3D.Systems.Entities.Editor
             "Assets/Art/Sound/Furniture/Machines/TG/Click.ogg",
             "Assets/Art/Sound/Furniture/Storage/TG/LockToggle.ogg",
             "Assets/Art/Sound/Furniture/Disposal/TG/DisposalFlush.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/Explosion1.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/Explosion2.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/Explosion3.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/ExplosionFar.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/ExplosionDistant.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/GlassKnock.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/GlassHit.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/GlassBr1.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/GlassBr2.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/GlassBr3.ogg",
+            "Assets/Art/Sound/World/Destruction/TG/MeteorImpact.ogg",
+            "Assets/Art/Sound/Items/Weapons/Explosive/TG/TerminalInsertDisc.ogg",
+            "Assets/Art/Sound/Items/Weapons/Explosive/TG/Timer.ogg",
         };
 
         /// <summary>Registers every clip in <see cref="Paths"/>. Returns how many.</summary>
@@ -33,11 +48,18 @@ namespace SS3D.Systems.Entities.Editor
         {
             foreach (string path in Paths)
             {
-                ImportedItemPrefab.RegisterSound(path);
+                ImportedItemPrefab.RegisterSound(path, ReferenceName(path));
             }
 
             AssetDatabase.SaveAssets();
             return Paths.Length;
+        }
+
+        /// <summary>The clip's file name, or <c>Tg</c> plus it when that name already belongs to another asset.</summary>
+        public static string ReferenceName(string path)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(path);
+            return ImportedItemPrefab.IsReferenceNameFree(name, AssetDatabase.AssetPathToGUID(path)) ? name : "Tg" + name;
         }
 
         /// <summary>BatchMode entry: <c>-executeMethod SS3D.Systems.Entities.Editor.TgSfxSounds.RegisterSoundsBatch</c></summary>
