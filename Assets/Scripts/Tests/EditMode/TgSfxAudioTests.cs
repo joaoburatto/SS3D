@@ -6,6 +6,7 @@ using SS3D.Systems.Atmospherics;
 using SS3D.Systems.Audio;
 using SS3D.Systems.Combat;
 using SS3D.Systems.Comms;
+using SS3D.Systems.Construction;
 using SS3D.Systems.Electricity;
 using SS3D.Systems.Health;
 using SS3D.Systems.Health.Interactions;
@@ -73,6 +74,9 @@ namespace EditorTests
             yield return DefibrillatorAudio.Zap;
             yield return DefibrillatorAudio.Success;
             yield return DefibrillatorAudio.Failed;
+            foreach (string id in ConstructionToolAudio.Welder) yield return id;
+            foreach (string id in ConstructionToolAudio.Crowbar) yield return id;
+            yield return ConstructionToolAudio.Placed;
         }
 
         [Test]

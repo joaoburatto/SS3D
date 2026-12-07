@@ -112,6 +112,10 @@ namespace SS3D.Systems.Entities.Editor
             "Assets/Art/Sound/Items/Medical/TG/DefibZap.ogg",
             "Assets/Art/Sound/Items/Medical/TG/DefibSuccess.ogg",
             "Assets/Art/Sound/Items/Medical/TG/DefibFailed.ogg",
+            "Assets/Art/Sound/Items/Tools/TG/Welder.ogg",
+            "Assets/Art/Sound/Items/Tools/TG/Welder2.ogg",
+            "Assets/Art/Sound/Items/Tools/TG/Crowbar.ogg",
+            "Assets/Art/Sound/Items/Tools/TG/Deconstruct.ogg",
         };
 
         /// <summary>Registers every clip in <see cref="Paths"/>. Returns how many.</summary>
