@@ -104,6 +104,14 @@ namespace SS3D.Systems.Entities.Editor
             "Assets/Art/Sound/Items/Weapons/Energy/TG/Empty.ogg",
             "Assets/Art/Sound/Items/Weapons/Flamethrower/TG/WelderActivate.ogg",
             "Assets/Art/Sound/Items/Weapons/Flamethrower/TG/WelderDeactivate.ogg",
+            "Assets/Art/Sound/Furniture/Machines/Engineering/TG/GeneratorStart.ogg",
+            "Assets/Art/Sound/Furniture/Machines/Engineering/TG/GeneratorMid1.ogg",
+            "Assets/Art/Sound/Furniture/Machines/Engineering/TG/GeneratorMid2.ogg",
+            "Assets/Art/Sound/Furniture/Machines/Engineering/TG/GeneratorMid3.ogg",
+            "Assets/Art/Sound/Furniture/Machines/Engineering/TG/GeneratorEnd.ogg",
+            "Assets/Art/Sound/Items/Medical/TG/DefibZap.ogg",
+            "Assets/Art/Sound/Items/Medical/TG/DefibSuccess.ogg",
+            "Assets/Art/Sound/Items/Medical/TG/DefibFailed.ogg",
         };
 
         /// <summary>Registers every clip in <see cref="Paths"/>. Returns how many.</summary>

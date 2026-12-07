@@ -6,7 +6,9 @@ using SS3D.Systems.Atmospherics;
 using SS3D.Systems.Audio;
 using SS3D.Systems.Combat;
 using SS3D.Systems.Comms;
+using SS3D.Systems.Electricity;
 using SS3D.Systems.Health;
+using SS3D.Systems.Health.Interactions;
 using SS3D.Systems.Furniture;
 using SS3D.Systems.Furniture.Disposal;
 using SS3D.Systems.Inventory.Containers;
@@ -65,6 +67,12 @@ namespace EditorTests
             yield return CombatAudioTrackIds.EnergyReady;
             yield return CombatAudioTrackIds.FlameIgnite;
             yield return CombatAudioTrackIds.FlameExtinguish;
+            yield return FuelPowerGenerator.GeneratorStart;
+            foreach (string id in FuelPowerGenerator.GeneratorRunning) yield return id;
+            yield return FuelPowerGenerator.GeneratorEnd;
+            yield return DefibrillatorAudio.Zap;
+            yield return DefibrillatorAudio.Success;
+            yield return DefibrillatorAudio.Failed;
         }
 
         [Test]

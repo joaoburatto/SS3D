@@ -200,6 +200,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3b4524f0705e40c8b203dff310ed88a8
+    m_Address: GeneratorEnd
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3ba59cff250d426eb1550e776ff186b7
     m_Address: TgPunch1
     m_ReadOnly: 0
@@ -345,6 +350,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6e036ce862e34cb081f410254b1a69da
+    m_Address: GeneratorStart
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6f578c04c3e4952efba925637a7727d3
     m_Address: ExternalAirlockOpen
     m_ReadOnly: 0
@@ -382,6 +392,16 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 82588e82537544f59a9a0d330ff3d7ee
     m_Address: Assets/Art/Sound/Entities/Humanoid/Combat/Punch2.ogg
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 855cf068caaf4587942b1c029ae91979
+    m_Address: DefibZap
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 85851c6a680c439ea98e09cf47d9a48d
+    m_Address: DefibFailed
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -475,6 +495,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9c3ff4366bf144929e5a767f735d7819
+    m_Address: DefibSuccess
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9cdf48ea33f0c0cc4adc4608a51d0185
     m_Address: C4Defused
     m_ReadOnly: 0
@@ -492,6 +517,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a41fb2486f3547e0a81880fea11e9309
     m_Address: MagazineInsertFull5
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a464739d4a4d46dca6274f6f8df9f173
+    m_Address: GeneratorMid2
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -577,6 +607,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b5afbc2453e74739a9bfc2123470ec3f
     m_Address: GlassBr2
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b777f652bb9f4e809e57eea3994e2430
+    m_Address: GeneratorMid1
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -707,6 +742,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: da7a7d7edebc4f8a8f8c0c494dc35139
     m_Address: BodyFall4
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: db45711f5b084e90b784a322f2186f85
+    m_Address: GeneratorMid3
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
