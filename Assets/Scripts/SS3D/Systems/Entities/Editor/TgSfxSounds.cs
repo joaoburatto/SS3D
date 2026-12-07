@@ -18,6 +18,14 @@ namespace SS3D.Systems.Entities.Editor
             "Assets/Art/Sound/World/Ambience/Air/SpaceWind.ogg",
             "Assets/Art/Sound/Items/Functional/TG/MagIn.ogg",
             "Assets/Art/Sound/Items/Functional/TG/MagOut.ogg",
+            "Assets/Art/Sound/Items/Storage/TG/Rustle1.ogg",
+            "Assets/Art/Sound/Items/Storage/TG/Rustle2.ogg",
+            "Assets/Art/Sound/Items/Storage/TG/Rustle3.ogg",
+            "Assets/Art/Sound/Items/Storage/TG/Rustle4.ogg",
+            "Assets/Art/Sound/Items/Storage/TG/Rustle5.ogg",
+            "Assets/Art/Sound/Furniture/Machines/TG/Click.ogg",
+            "Assets/Art/Sound/Furniture/Storage/TG/LockToggle.ogg",
+            "Assets/Art/Sound/Furniture/Disposal/TG/DisposalFlush.ogg",
         };
 
         /// <summary>Registers every clip in <see cref="Paths"/>. Returns how many.</summary>
