@@ -53,6 +53,18 @@ namespace EditorTests
             yield return HealthAudioTrackIds.HelpUp;
             yield return AudioTrackIds.HeartbeatSlow;
             yield return AudioTrackIds.HeartbeatFast;
+            foreach (string id in CombatAudioTrackIds.GunFire) yield return id;
+            foreach (string id in CombatAudioTrackIds.SoundsFor(FirearmSoundSet.Pistol).Fire) yield return id;
+            foreach (string id in CombatAudioTrackIds.MagazineOutFull) yield return id;
+            foreach (string id in CombatAudioTrackIds.MagazineOutEmpty) yield return id;
+            foreach (string id in CombatAudioTrackIds.MagazineIn) yield return id;
+            foreach (string id in CombatAudioTrackIds.Cock) yield return id;
+            foreach (string id in CombatAudioTrackIds.BulletFleshHit) yield return id;
+            foreach (string id in CombatAudioTrackIds.LaserFire) yield return id;
+            foreach (string id in CombatAudioTrackIds.IonFire) yield return id;
+            yield return CombatAudioTrackIds.EnergyReady;
+            yield return CombatAudioTrackIds.FlameIgnite;
+            yield return CombatAudioTrackIds.FlameExtinguish;
         }
 
         [Test]

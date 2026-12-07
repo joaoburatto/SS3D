@@ -70,6 +70,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1551e13f4fbf45009660b759a5a825e8
+    m_Address: Laser
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 18fbbc02ef1e456ebd89b47555782f31
     m_Address: TerminalButton04
     m_ReadOnly: 0
@@ -95,6 +100,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 20dfd8951d434ceeafedf9f0f4048a6f
+    m_Address: Gunshot3
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 27a0b839e6354407a248abf0f4cbfed5
     m_Address: Timer
     m_ReadOnly: 0
@@ -105,8 +115,23 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2990ef3217e74b709b77b9cc7dc079d9
+    m_Address: ChamberRound
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 2ae8c9b7d11b49338963b17297a51420
     m_Address: MaleScream4
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2af5a48beefe46b3a4cbe77da7d49c96
+    m_Address: MagazineRemoveFull
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2b3315164e8c48758fe4908c69dfca6d
+    m_Address: SlideLock5
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -117,6 +142,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 301ac44d34ea40ed97a4cfc64326f50e
     m_Address: Punch3
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 32a57b7ab3df46d099e589787c982548
+    m_Address: MagazineInsertFull3
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -142,6 +172,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 36c53e237ddb426ea20825ce79dd1737
     m_Address: Assets/Art/Sound/Entities/Humanoid/Combat/GenHit1.ogg
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 37abdfb80932497d816d807666e68320
+    m_Address: Gunshot
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -245,6 +280,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 50c0cf806d6e475796247bf86bc543b6
+    m_Address: SlideLock4
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 50c0d1513489644d89165a0f5fe757a4
     m_Address: ChargeCountdown
     m_ReadOnly: 0
@@ -280,6 +320,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 664884bbc599438f832572c6e6539293
+    m_Address: MagazineRemoveEmpty1
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 66a2a83e955f4ece815b33d8fe1d684f
     m_Address: Rustle5
     m_ReadOnly: 0
@@ -305,8 +350,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6f7b9614018048078f0fd01be06ad2ad
+    m_Address: Gunshot4
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 6fab86354b054a54b8b4828f689970e4
     m_Address: Assets/Art/Sound/Entities/Humanoid/Combat/Punch1.ogg
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 711a49dd83ed48abb54ad93b39383beb
+    m_Address: Gunshot2
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -357,6 +412,16 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 8ef693426e8e475e857d4aa85589e6f7
     m_Address: BladeSlice
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8f89c0add1e1470ab77d6b5c252d3c2d
+    m_Address: MagazineInsertFull1
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 935fffe17d7d4af0bf27521d2b0b3b93
+    m_Address: MagazineInsertFull2
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -425,6 +490,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a41fb2486f3547e0a81880fea11e9309
+    m_Address: MagazineInsertFull5
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a583ecd799d040728b40947e8e4287d1
     m_Address: MinibombExplosion
     m_ReadOnly: 0
@@ -465,6 +535,21 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ae999de86f1d4c608491138a859fc5db
+    m_Address: SlideLock2
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: af7166e8d5894ed59b8ca4a26e2df9b2
+    m_Address: SlideLock1
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: af754b55c9ff4f228b08e0d31ea78440
+    m_Address: MagazineRemoveEmpty2
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: af894a169f7d4c48a994fb179522120a
     m_Address: Assets/Art/Sound/Entities/Humanoids/Human/Vocal/Choke&Gasp/Choke1.wav
     m_ReadOnly: 0
@@ -485,6 +570,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b3fa120200584dabaf5298cc2ecef90e
+    m_Address: TgIonRifle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b5afbc2453e74739a9bfc2123470ec3f
     m_Address: GlassBr2
     m_ReadOnly: 0
@@ -497,6 +587,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b8e3d37b0e3d4fa8abbb101c0adecab7
     m_Address: Sparks4
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b9a81c16ef45437bb347fe6b947d69ca
+    m_Address: SlideLock3
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -527,6 +622,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: c50acd8697e7d984fa5aa2ccdbbe0ef2
     m_Address: FlashlightOn
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c51cfba0ad434625b95b88e059000ac4
+    m_Address: WelderActivate
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -580,6 +680,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d5a58c1b5b6448098517513cdf79458b
+    m_Address: MagazineRemoveEmpty4
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d6487a9829df4ceaa6afc34160b91d3c
     m_Address: Assets/Art/Sound/Entities/Humanoid/Personal/Breathing.wav
     m_ReadOnly: 0
@@ -617,6 +722,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: dca5484322ef4900958b1a2543d602be
     m_Address: FastBeat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dd09b1ec68844b828841dc7c326c7cfd
+    m_Address: MagazineInsertFull4
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -680,6 +790,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ef71dd3508fc4bb08994dac77bd48140
+    m_Address: Pierce
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ef829fbcc200440c9f1ab92489991148
+    m_Address: WelderDeactivate
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f00c6b5a098e84b4b87d80d23b4f295a
     m_Address: Assets/Art/Sound/World/Collisions/can4.mp3
     m_ReadOnly: 0
@@ -690,6 +810,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f81c57554fbf4295a474b3b2afe5c27b
+    m_Address: TgEmpty
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f9690e937c3f4e9794f5766defdad855
     m_Address: MaleScream2
     m_ReadOnly: 0
@@ -697,6 +822,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fa46436ad922417084f72550663ec51e
     m_Address: TerminalOff
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fc0680ae30e543dda14d6264b44a772d
+    m_Address: MagazineRemoveEmpty3
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
