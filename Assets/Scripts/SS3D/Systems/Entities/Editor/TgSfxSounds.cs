@@ -16,6 +16,8 @@ namespace SS3D.Systems.Entities.Editor
         public static readonly string[] Paths =
         {
             "Assets/Art/Sound/World/Ambience/Air/SpaceWind.ogg",
+            "Assets/Art/Sound/Items/Functional/TG/MagIn.ogg",
+            "Assets/Art/Sound/Items/Functional/TG/MagOut.ogg",
         };
 
         /// <summary>Registers every clip in <see cref="Paths"/>. Returns how many.</summary>

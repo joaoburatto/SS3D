@@ -80,6 +80,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3643be6f952d471f84e9cddcd06b8506
+    m_Address: MagOut
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 36c53e237ddb426ea20825ce79dd1737
     m_Address: Assets/Art/Sound/Entities/Humanoid/Combat/GenHit1.ogg
     m_ReadOnly: 0
@@ -102,6 +107,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3f51862f0b88a5243a8cceb97147489d
     m_Address: Assets/Art/Sound/World/Music/title2.ogg
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 44a1afe1cad849a6bad1b64ecb055b0d
+    m_Address: MagIn
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
