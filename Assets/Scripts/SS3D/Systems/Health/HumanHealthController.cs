@@ -373,7 +373,7 @@ namespace SS3D.Systems.Health
             {
                 float intensity = Mathf.Clamp01(brute / HealthConstants.BloodSprayFullBrute);
                 RpcBloodImpactBurst(zone, intensity);
-                _vocalAudio.PlayHitImpact(Transform.position, intensity);
+                _vocalAudio.PlayHitImpact(this, intensity);
                 _vocalAudio.TryPainScream(Transform.position, brute, MayVocalize());
             }
         }
@@ -1142,10 +1142,8 @@ namespace SS3D.Systems.Health
         /// <summary>Server: a body that stood up from a timed knockdown goes straight back to what health says.</summary>
         private void HandleKnockdownChanged(bool knockedDown)
         {
-            if (!knockedDown && IsServerInitialized && !_deathTriggered)
-            {
-                Presentation.Apply(_snapshot.Value);
-            }
+            if (knockedDown && IsServerInitialized) _vocalAudio.PlayBodyFall(Transform.position);
+            else if (IsServerInitialized && !_deathTriggered) Presentation.Apply(_snapshot.Value);
         }
 
         private void ApplySeveranceVisualsFromSnapshot(HealthSnapshot snapshot)

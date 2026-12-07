@@ -19,6 +19,12 @@ namespace SS3D.Systems.Health
         /// <summary>Stand-in groan: the gasp clip pitched down until real groan clips are sourced.</summary>
         public const float GroanPitch = 0.72f;
 
+        private const float BodyFallVolume = 0.6f;
+        private const float HelpUpVolume = 0.5f;
+
+        private static HumanHealthController HitSoundBody;
+        private static int HitSoundFrame = -1;
+
         private HealthState _previousState = HealthState.Healthy;
         private bool _previousVacuum;
         private float _nextScreamTime;
@@ -40,7 +46,17 @@ namespace SS3D.Systems.Health
             };
         }
 
-        public void PlayHitImpact(Vector3 position, float intensity)
+        /// <summary>
+        /// Server: the attacker has already played this hit's own sound (a punch, a blade, a baton), so the body's next
+        /// hit this frame plays only its blood, not the generic flesh hit too.
+        /// </summary>
+        public static void NoteHitSoundPlayed(HumanHealthController body)
+        {
+            HitSoundBody = body;
+            HitSoundFrame = Time.frameCount;
+        }
+
+        public void PlayHitImpact(HumanHealthController body, float intensity)
         {
             AudioSubSystem audio = SubSystems.GetOrNull<AudioSubSystem>();
             if (audio == null)
@@ -48,10 +64,15 @@ namespace SS3D.Systems.Health
                 return;
             }
 
-            string[] flesh = Combat.CombatAudioTrackIds.FleshHit;
-            string fleshId = flesh[Random.Range(0, flesh.Length)];
+            Vector3 position = body.transform.position;
             float pitch = Random.Range(0.92f, 1.08f);
-            audio.PlayAudioSource(AudioType.Sfx, fleshId, position, null, false, 0.75f, pitch);
+            if (HitSoundBody != body || HitSoundFrame != Time.frameCount)
+            {
+                string[] flesh = Combat.CombatAudioTrackIds.FleshHit;
+                audio.PlayAudioSource(AudioType.Sfx, flesh[Random.Range(0, flesh.Length)], position, null, false, 0.75f, pitch);
+            }
+
+            HitSoundBody = null;
 
             string bloodId = intensity >= 0.65f ? HealthAudioTrackIds.Splat : HealthAudioTrackIds.Blood1;
             audio.PlayAudioSource(AudioType.Sfx, bloodId, position, null, false, 0.55f + (0.35f * intensity), pitch);
@@ -68,8 +89,19 @@ namespace SS3D.Systems.Health
             _nextScreamTime = Time.time + HealthConstants.ScreamCooldownSeconds;
             // A scream also resets the ambient timer, so a groan doesn't follow straight after.
             _nextAmbientVocalTime = Time.time + AmbientVocalMinSeconds;
-            Play(position, HealthAudioTrackIds.MaleScream, 0.85f, Random.Range(0.95f, 1.05f));
+            string[] screams = HealthAudioTrackIds.MaleScreams;
+            Play(position, screams[Random.Range(0, screams.Length)], 0.85f, Random.Range(0.95f, 1.05f));
         }
+
+        /// <summary>Server: a body hitting the floor, as /tg/'s <c>bodyfall</c> plays when one falls over.</summary>
+        public void PlayBodyFall(Vector3 position)
+        {
+            string[] falls = HealthAudioTrackIds.BodyFall;
+            Play(position, falls[Random.Range(0, falls.Length)], BodyFallVolume, Random.Range(0.92f, 1.08f));
+        }
+
+        /// <summary>Server: someone pulling a body to its feet, /tg/'s <c>thudswoosh</c> from <c>help_shake_act</c>.</summary>
+        public static void PlayHelpUp(Vector3 position) => Play(position, HealthAudioTrackIds.HelpUp, HelpUpVolume, 1f);
 
         /// <summary>Called on every published snapshot: the gasp/choke edges into Critical and vacuum.</summary>
         public void OnSnapshot(Vector3 position, HealthSnapshot snapshot)

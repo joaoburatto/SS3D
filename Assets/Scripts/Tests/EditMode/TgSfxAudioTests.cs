@@ -3,7 +3,10 @@ using System.Linq;
 using NUnit.Framework;
 using SS3D.Systems.Area;
 using SS3D.Systems.Atmospherics;
+using SS3D.Systems.Audio;
+using SS3D.Systems.Combat;
 using SS3D.Systems.Comms;
+using SS3D.Systems.Health;
 using SS3D.Systems.Furniture;
 using SS3D.Systems.Furniture.Disposal;
 using SS3D.Systems.Inventory.Containers;
@@ -40,6 +43,16 @@ namespace EditorTests
             yield return ConsoleAudio.Ping;
             yield return ConsoleAudio.Click;
             yield return CommsAudioTrackIds.StationAnnounce;
+            foreach (string id in MeleeAudio.Punch) yield return id;
+            foreach (string id in MeleeAudio.BluntHit) yield return id;
+            foreach (string id in MeleeAudio.BladeHit) yield return id;
+            foreach (string id in MeleeAudio.StunHit) yield return id;
+            yield return MeleeAudio.Miss;
+            foreach (string id in HealthAudioTrackIds.MaleScreams) yield return id;
+            foreach (string id in HealthAudioTrackIds.BodyFall) yield return id;
+            yield return HealthAudioTrackIds.HelpUp;
+            yield return AudioTrackIds.HeartbeatSlow;
+            yield return AudioTrackIds.HeartbeatFast;
         }
 
         [Test]
@@ -55,6 +68,17 @@ namespace EditorTests
                 AudioImporter importer = (AudioImporter)AssetImporter.GetAtPath(path);
                 Assert.IsTrue(importer.forceToMono, $"{path} imports mono, so it plays positionally");
             }
+        }
+
+        [Test]
+        public void EachMeleeWeapon_HitsWithItsOwnSound()
+        {
+            Assert.AreSame(MeleeAudio.Punch, MeleeAudio.HitClipsFor(MeleeWeaponProfile.Fists));
+            Assert.AreSame(MeleeAudio.BluntHit, MeleeAudio.HitClipsFor(MeleeWeaponProfile.Crowbar));
+            Assert.AreSame(MeleeAudio.BluntHit, MeleeAudio.HitClipsFor(MeleeWeaponProfile.Improvised));
+            Assert.AreSame(MeleeAudio.BladeHit, MeleeAudio.HitClipsFor(MeleeWeaponProfile.Hatchet));
+            Assert.AreSame(MeleeAudio.BladeHit, MeleeAudio.HitClipsFor(MeleeWeaponProfile.KitchenKnife));
+            Assert.AreSame(MeleeAudio.StunHit, MeleeAudio.HitClipsFor(MeleeWeaponProfile.StunBaton));
         }
 
         [TestCase("Assets/Content/WorldObjects/Items/Clothing/Backpack.prefab", true)]
