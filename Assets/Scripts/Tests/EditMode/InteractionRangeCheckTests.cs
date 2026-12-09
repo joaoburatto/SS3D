@@ -44,6 +44,8 @@ namespace EditorTests
             sourceObject.transform.position = Vector3.zero;
             rangeLimit.Origin = Vector3.zero;
             rangeLimit.Range = new RangeLimit(1.5f, 2f);
+            // Out of every reach: a point out of range falls back to the target itself, so only the point may decide here.
+            targetObject.transform.position = new Vector3(10f, 0f, 0f);
             StubInteractionSource source = new(sourceObject);
 
             InteractionEvent At(Vector3 point) => new(source, target, point, Vector3.up);
