@@ -44,7 +44,7 @@ namespace SS3D.Systems.Electricity
             {
                 if (_cell == null && _cellSlot != null && _cellSlot.ItemCount > 0)
                 {
-                    _cell = ResolveCell(null);
+                    _cell = PowerCellSlotOps.CellIn(_cellSlot);
                 }
 
                 return _cell;
@@ -153,29 +153,11 @@ namespace SS3D.Systems.Electricity
             item.transform.localRotation = Quaternion.identity;
         }
 
-        private PowerCellItem ResolveCell(Item leaving)
-        {
-            if (_cellSlot == null)
-            {
-                return null;
-            }
-
-            foreach (Item item in _cellSlot.Items)
-            {
-                if (item != null && item != leaving && item.TryGetComponent(out PowerCellItem cell))
-                {
-                    return cell;
-                }
-            }
-
-            return null;
-        }
-
         // The three edges of the idle flag: a cell goes in (idle only if it is already full), a cell comes out (idle), and
         // a full cell (ServerOnFunded). Never written elsewhere, so a funded charger doesn't flip every tick.
         private void HandleSlotChanged(AttachedContainer container, Item oldItem, Item newItem, ContainerChangeType type)
         {
-            _cell = ResolveCell(type == ContainerChangeType.Remove ? oldItem : null);
+            _cell = PowerCellSlotOps.CellIn(_cellSlot, type == ContainerChangeType.Remove ? oldItem : null);
             // Every peer: the slot's change reaches clients too, a late joiner's included.
             if (_leads != null)
             {

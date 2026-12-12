@@ -22,8 +22,6 @@ namespace SS3D.Systems.Electricity
     [DisallowMultipleComponent]
     public sealed class ApcCover : NetworkActor, IInteractionTarget, IGameObjectProvider, IExamineContentProvider, IPowerCellSocket, IStorageAccessGate
     {
-        public const string CoverSoundId = "ad29110d81908efdf8efa944c2965c2b";
-
         private readonly SyncVar<bool> _open = new();
 
         [SerializeField]
@@ -129,7 +127,7 @@ namespace SS3D.Systems.Electricity
             _open.Value = open;
             if (NetworkObject != null && NetworkObject.IsSpawned && SubSystems.TryGet(out AudioSubSystem audio))
             {
-                audio.PlayAudioSource(AudioType.Sfx, CoverSoundId, transform.position, NetworkObject, false, 0.7f, 1f, 1f, 6f);
+                audio.PlayAudioSource(AudioType.Sfx, AudioTrackIds.Panel, transform.position, NetworkObject, false, 0.7f, 1f, 1f, 6f);
             }
         }
 
@@ -169,7 +167,7 @@ namespace SS3D.Systems.Electricity
 
         private void HandleCellSlotChanged(AttachedContainer container, Item oldItem, Item newItem, ContainerChangeType type)
         {
-            _cell = type == ContainerChangeType.Remove ? null : PowerCellSlotOps.CellIn(_cellSlot);
+            _cell = PowerCellSlotOps.CellIn(_cellSlot, type == ContainerChangeType.Remove ? oldItem : null);
         }
     }
 }

@@ -123,7 +123,7 @@ namespace SS3D.UI.MachineInterface
             {
                 if (_cell == null && _cellSlot != null && _cellSlot.ItemCount > 0)
                 {
-                    _cell = ResolveCell(null);
+                    _cell = PowerCellSlotOps.CellIn(_cellSlot);
                 }
 
                 return _cell;
@@ -674,35 +674,16 @@ namespace SS3D.UI.MachineInterface
             }
 
             items.SpawnItemInContainer(_startingCell, _cellSlot);
-            _cell = ResolveCell(null);
+            _cell = PowerCellSlotOps.CellIn(_cellSlot);
             if (_cell != null)
             {
                 _cell.ServerSetStoredEnergyKwh(_cell.MaxCapacityKwh * StartingCharge);
             }
         }
 
-        /// <summary>The power cell now in the slot, read from the container's own list, never from the item's container field.</summary>
-        private PowerCellItem ResolveCell(Item leaving)
-        {
-            if (_cellSlot == null)
-            {
-                return null;
-            }
-
-            foreach (Item item in _cellSlot.Items)
-            {
-                if (item != null && item != leaving && item.TryGetComponent(out PowerCellItem cell))
-                {
-                    return cell;
-                }
-            }
-
-            return null;
-        }
-
         private void HandleCellSlotChanged(AttachedContainer container, Item oldItem, Item newItem, ContainerChangeType type)
         {
-            _cell = ResolveCell(type == ContainerChangeType.Remove ? oldItem : null);
+            _cell = PowerCellSlotOps.CellIn(_cellSlot, type == ContainerChangeType.Remove ? oldItem : null);
 
             // A swap re-lights or darkens the room: the server recomputes it, clients only keep the cell for the hum and examine.
             if (_tornDown || !IsServerInitialized)

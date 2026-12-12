@@ -77,6 +77,19 @@ namespace EditorTests
         }
 
         [Test]
+        public void TheApcCoverAndController_ShareOneCellSlot()
+        {
+            GameObject apc = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Content/WorldObjects/Structures/WallMounts/APC.prefab");
+            Object controllerSlot = new SerializedObject(apc.GetComponent("ApcController")).FindProperty("_cellSlot").objectReferenceValue;
+            ApcCover cover = apc.GetComponent<ApcCover>();
+
+            Assert.IsNotNull(cover);
+            Assert.IsNotNull(cover.CellSlot);
+            Assert.AreSame(controllerSlot, cover.CellSlot);
+        }
+
+        [Test]
         public void TheSmesIsBuiltWithFiveHighCapacityMegacells()
         {
             GameObject smes = AssetDatabase.LoadAssetAtPath<GameObject>(

@@ -8,7 +8,7 @@ namespace SS3D.Systems.Electricity
     public static class PowerCellSlotOps
     {
         /// <summary>The power cell in <paramref name="slot"/>, or null.</summary>
-        public static PowerCellItem CellIn(AttachedContainer slot)
+        public static PowerCellItem CellIn(AttachedContainer slot, Item leaving = null)
         {
             if (slot == null)
             {
@@ -17,7 +17,7 @@ namespace SS3D.Systems.Electricity
 
             foreach (Item item in slot.Items)
             {
-                if (item != null && item.TryGetComponent(out PowerCellItem cell))
+                if (item != null && item != leaving && item.TryGetComponent(out PowerCellItem cell))
                 {
                     return cell;
                 }
