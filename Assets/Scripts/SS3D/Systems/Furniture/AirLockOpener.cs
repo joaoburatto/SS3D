@@ -810,6 +810,7 @@ namespace SS3D.Systems.Furniture
 
         private void OnOpenChanged(bool _, bool __, bool asServer)
         {
+            BasicPowerConsumer.UseEnergyOnce(_powerConsumer, asServer && IsPowered, 50f); // /tg/: 50 J to open, 50 J to close.
             UpdateAnimator();
             NotifyTileStateChanged();
         }
