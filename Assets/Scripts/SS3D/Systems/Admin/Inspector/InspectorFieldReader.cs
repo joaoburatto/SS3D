@@ -163,6 +163,9 @@ namespace SS3D.Systems.Admin.Inspector
     /// <summary>How one field of a type is read, and written when it is <see cref="AdminEditableAttribute"/>.</summary>
     public sealed class FieldPlan
     {
+        /// <summary>The widest an int field may be set to either side of zero: a float holds it exactly and an int doesn't wrap.</summary>
+        private const float MaxIntEdit = 2_000_000_000f;
+
         private FieldInfo _field;
         private PropertyInfo _inner;
         private MethodInfo _setter;
@@ -315,9 +318,12 @@ namespace SS3D.Systems.Admin.Inspector
             }
             else if (type == typeof(int))
             {
+                // [AdminEditable]'s bounds default to the float extremes, which an int can't hold.
                 edit.Type = InspectRowType.Number;
+                edit.Min = Math.Max(edit.Min, -MaxIntEdit);
+                edit.Max = Math.Min(edit.Max, MaxIntEdit);
                 edit.Read = () => (float)(int)Read(component);
-                edit.Write = v => Invoke(component, Mathf.RoundToInt((float)v));
+                edit.Write = v => Invoke(component, (int)Math.Round(Math.Clamp((float)v, -MaxIntEdit, MaxIntEdit)));
             }
             else if (type == typeof(float))
             {

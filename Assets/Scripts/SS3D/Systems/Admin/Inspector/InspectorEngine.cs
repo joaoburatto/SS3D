@@ -168,28 +168,24 @@ namespace SS3D.Systems.Admin.Inspector
             hash.Add(s.Tab);
             hash.Add(s.Name);
             hash.Add(s.Subtitle);
+            hash.Add(s.Icon);
+            hash.Add(s.Category);
             hash.Add(s.Status);
             hash.Add(s.StatusTone);
+            hash.Add(s.StatusIcon);
             hash.Add(s.FieldCount);
             hash.Add(s.LogCount);
             foreach (InspectSection section in s.Sections ?? Array.Empty<InspectSection>())
             {
                 hash.Add(section.Title);
+                hash.Add(section.Icon);
+                hash.Add(section.Category);
                 hash.Add(section.Omitted);
-                foreach (InspectRow row in section.Rows ?? Array.Empty<InspectRow>())
-                {
-                    hash.Add(row.Type);
-                    hash.Add(row.Key);
-                    hash.Add(row.Label);
-                    hash.Add(row.Value);
-                    hash.Add(row.Hint);
-                    hash.Add(row.Fraction);
-                    hash.Add(row.Flags);
-                    hash.Add(row.UndoId);
-                    hash.Add(row.Link);
-                }
+                AddRows(ref hash, section.Rows);
             }
 
+            // The footer's enabled states change too (Jump to once the admin is a ghost).
+            AddRows(ref hash, s.Foot);
             foreach (InspectLogLine line in s.Log ?? Array.Empty<InspectLogLine>())
             {
                 hash.Add(line.Id);
@@ -197,6 +193,32 @@ namespace SS3D.Systems.Admin.Inspector
             }
 
             return hash.ToHashCode();
+        }
+
+        private static void AddRows(ref HashCode hash, InspectRow[] rows)
+        {
+            hash.Add(rows?.Length ?? -1);
+            foreach (InspectRow row in rows ?? Array.Empty<InspectRow>())
+            {
+                hash.Add(row.Type);
+                hash.Add(row.Key);
+                hash.Add(row.Label);
+                hash.Add(row.Value);
+                hash.Add(row.Hint);
+                hash.Add(row.Min);
+                hash.Add(row.Max);
+                hash.Add(row.Fraction);
+                hash.Add(row.Flags);
+                hash.Add(row.UndoId);
+                hash.Add(row.Link);
+                hash.Add(row.Icon);
+                hash.Add(row.Tone);
+                hash.Add(row.Options?.Length ?? -1);
+                foreach (string option in row.Options ?? Array.Empty<string>())
+                {
+                    hash.Add(option);
+                }
+            }
         }
 
         private InspectBuilder BuildOverview(InspectSubject subject)

@@ -2,7 +2,7 @@
 > Touches systems: ingame-console, permissions, inputs, selection, interactions-runtime, ui-shell, machine-interface, health, inventory, roles, furniture, tile, area, atmospherics, electricity, networking
 > Status: in progress
 
-**Progress:** Drawn and reviewed in the UI bible (`#gameplay/inspect`, 2026-12-11). Phases 1–6 and the bible pass are built; for review they land as three PRs: the server core (Phase 1), the client panel (Phase 2 and every row type's drawing), and the screens (Phases 3–6: Character, Container, Tile, Door). Map [admin-inspector](systems/admin-inspector.md). Phase order and the three decisions below are the owner's (2026-12-11).
+**Progress:** Drawn and reviewed in the UI bible (`#gameplay/inspect`, 2026-12-11). Phase 1, the server core, lands in this PR (PR 1 of 3). Phases 2–6 and the bible pass come with PR 2 (the client panel: Phase 2 and every row type's drawing) and PR 3 (the screens: Phases 3–6, Character, Container, Tile, Door), which tick their boxes below. Map [admin-inspector](systems/admin-inspector.md). Phase order and the three decisions below are the owner's (2026-12-11).
 
 # Admin inspector (Dec 2026)
 
@@ -17,18 +17,18 @@ An Administrator holds **Ctrl+Shift and clicks** anything in the world: a charac
 - **Highlight:** `InteractionOutlineView.SetState(OutlineState…)`, driven every frame from hover by `InteractionOutlineDriver`.
 - **Keys:** Ctrl+click drags (`DragClickInput`), Shift+click searches (`SearchClickInput`), Alt+click is held back for Disarm. Both are read in `InteractionController` (lines ~171, ~305). F1, F5, F7, F8 (bug report), F12 are taken; the inputs map rules out per-tool debug keys.
 - **UI hosting:** `UiShellSubSystem` layers; a self-bootstrapping host `SubSystem` plus a per-surface catalog (`AbilityBarUiSubSystem`, `AbilityBarAssetPaths`, `AbilityBarAssetCatalog`, its Editor builder and one line in `UiCatalogRebuildAll`). Machine controls in `UI/MachineInterface/Components/` (`PanelSection`, `ToggleSwitch`, `SteelButton`, `StatusBadge`, `NumericStepper`, `MachineWindow`); `UiSelect` for dropdowns; no shared segmented control or search field. `CharacterExamineWindowView.PositionNearCursor` places a window by the mouse. `PanelDragManipulator` lives in the map editor assembly.
-- **Network host:** networked subsystems sit on the `NetworkSystemsHub` prefab, appended by a tier-B recipe (`FloorLiquidHubRecipe` is the model). Request/reply to one client is hand-written per feature (`GhostJumpAbility`: owner `ServerRpc`, rules with a refusal, `TargetRpc` result, `GhostJumpLimiter` 4/s).
+- **Network host:** networked subsystems sit on the `NetworkSystemsHub` prefab, appended by a tier-B recipe (`FloorLiquidHubRecipe` is the model). Request/reply to one client is hand-written per feature (`GhostJumpAbility`: owner `ServerRpc`, rules with a refusal, `TargetRpc` result, a 4/s rate limit).
 - **Domain APIs** (what each kind needs, and what is missing) are listed per phase below.
 
 ## Decisions
 
 1. **Ctrl+Shift+click opens it** (owner, 2026-12-11). No F-key: F8 is the bug report, and the inputs map forbids per-tool keys. Ctrl+Shift is the one free modifier pair. `InspectClickInput.IsChordHeld()` (in `Systems/Inputs`, so `Interactions` can read it without a folder cycle) is checked first in `InteractionController`: with both held, drag and search stand down. For anyone below Administrator the chord does nothing special, and the click falls through as it does today. A fixed keybind row reads "Inspect (admin): Hold Ctrl+Shift + click".
-2. **All fields shows everything and edits only marked fields** (owner, 2026-12-11). The server reflects over every `NetworkBehaviour` on the target and its children: each `SyncVar<T>` (marked synced), each `SyncList` (its count, plus items), and each `[SerializeField]` primitive, enum or string (marked server-only). All are read-only unless the field carries `[AdminEditable(nameof(Setter), Min, Max)]` (new, in `SS3D.Attributes`). The setter is a server method that runs the real logic, so an edit can't leave a door open with its panels shut. Reflection is cached per type. A component lists at most 60 rows and a target 400, with a "more" line.
-3. **Overview is described by the server and drawn by one generic client renderer.** Each kind has a server-side `IInspectorKind` (`Matches(target)`, `Build(target, InspectBuilder)`). The builder emits sections of typed rows: toggle, choice, number, text, pick-from-list, link (another thing), meter, action button (with `Danger`), item cells, layer list, search-to-add. Every editable row carries a stable string key (`door.bolted`) and its server setter. The client never knows what a door is, so adding a kind is server-only work. Rejected: per-kind client views (each kind would be two PRs and two places to drift).
-4. **Kinds are picked in order:** Character, then Container, then Door, then Tile, then Item, then Generic. The last two always match. Generic shows name, prefab, position and parent, plus Jump to and Delete. The **Here** row is built on the client: the topmost `Selectable`, then further `Selectable`s on the same camera ray (`Physics.RaycastAll`, at most 4, de-duplicated by root `NetworkObject`), what holds or contains it, and last the tile under the hit point (`ITileQueryService.WorldToTile`). A chip sends a new open request.
+2. **All fields shows everything and edits only marked fields** (owner, 2026-12-11). The server reflects over every `NetworkBehaviour` on the target and its children: each `SyncVar<T>` (marked synced), each `SyncList` (its count, plus items), and each `[SerializeField]` primitive, enum or string (marked server-only). All are read-only unless the field carries `[AdminEditable(nameof(Setter), Min, Max)]` (new, in `SS3D.Attributes`). The setter is a server method that runs the real logic, so an edit can't leave a door open with its panels shut. Edits are clamped to bounds, a clamped subset of /tg/'s View Variables (which edits anything freely): airlock auto-close 0.5–60 s, power draw 0–1,000 kW, an item's stack 1 to its max ([admin-tools.md](../design/admin-tools.md) §5). Reflection is cached per type. A component lists at most 60 rows and a target 400, with a "more" line.
+3. **Overview is described by the server and drawn by one generic client renderer.** Each kind has a server-side `IInspectorKind` (`Matches(target)`, `Build(target, InspectBuilder)`), found by type: no list of kinds is edited to add one (TECH_DEBT §1.33). The builder emits sections of typed rows: toggle, choice, number, text, pick-from-list, link (another thing), meter, action button (with `Danger`), item cells, layer list, search-to-add. Every editable row carries a stable string key (`door.bolted`) and its server setter. The client never knows what a door is, so adding a kind is server-only work. Rejected: per-kind client views (each kind would be two PRs and two places to drift).
+4. **Kinds are picked in order:** Character, then Container, then Door, then Tile, then Item, then Generic, by each kind's `Order` (`InspectorKinds.All` sorts the kinds it discovers by type). The last two always match. Generic shows name, prefab, position and parent, plus Jump to and Delete. The **Here** row is built on the client: the topmost `Selectable`, then further `Selectable`s on the same camera ray (`Physics.RaycastAll`, at most 4, de-duplicated by root `NetworkObject`), what holds or contains it, and last the tile under the hit point (`ITileQueryService.WorldToTile`). A chip sends a new open request.
 5. **Targets on the wire are `InspectTarget { Kind (Object|Tile), int ObjectId, TileCoord }`.** The server resolves `ObjectId` through `ServerManager.Objects.Spawned` and climbs nested body parts to their root, as `CmdRunInteraction` does. A tile coord is bounds-checked against the map (TECH_DEBT §1.19).
 6. **One session per admin, live while open.** `AdminInspectorSubSystem : NetworkSubSystem` on the hub keeps `{conn → target, tab, signature}`. A 4 Hz server tick rebuilds the open tab's payload and sends it only when its hash changes (`TargetSnapshot`). Only the open tab is built: Fields can be large. The session ends on close, disconnect, losing the admin role, or the target despawning (`TargetClosed(Gone)`, "X is no longer there"). Rejected: hooking every SyncVar's `OnChange` (there is no registry, and a missed hook goes stale silently).
-7. **Edits name a row key, not an index.** `CmdEdit(string key ≤64, InspectValue)`: the server rebuilds the kind's edit table, finds the key, clamps the value to the row's bounds, reads the old value, applies, logs and pushes a fresh snapshot. Actions (`character.gib`) use the same path with no value. Every inspector `ServerRpc` is `RequireOwnership=false` with `[AuthorityCheck(AuthorityKind.Admin)]`, re-checks the role, and shares one limiter (10 a second per connection, `InspectorLimiter` after `GhostJumpLimiter`). Asking twice for Gib, Explode and Delete is a client courtesy only.
+7. **Edits name a row key, not an index.** `CmdEdit(string key ≤64, InspectValue)`: the server rebuilds the kind's edit table, finds the key, clamps the value to the row's bounds, reads the old value, applies, logs and pushes a fresh snapshot. Actions (`character.gib`) use the same path with no value. Every inspector `ServerRpc` is `RequireOwnership=false` with `[AuthorityCheck(AuthorityKind.Admin)]`, re-checks the role, and shares one limiter (10 a second per connection: a `SS3D.Core.RequestLimiter`, the one the ghost jump uses at 4 a second). The role is checked before the limiter, so a non-admin never spends budget; `CmdClose` only frees the caller's own session and isn't limited. Asking twice for Gib, Explode and Delete is a client courtesy only.
 8. **One admin log, with undo.** `AdminActionLog` (server, round-scoped, new in `Systems/Admin/`) takes `{time, admin ckey, target ref and name, key, label, old text, new text, undo}`. It also writes the existing Serilog `AdminAction` line, which moves here from `CommandsController.LogAdminAction` so console commands and the inspector share one log. Undo puts the old value back through the same setter and logs itself as a new line. Spawn, delete, gib and explode can't be undone. The Log tab shows the target's lines; the admin panel's round log (admin-tools §6–§7) reads the same store later. Persisting it across rounds is not in this effort.
 9. **The outline** is a new `OutlineState.Inspected` that `InteractionOutlineDriver` leaves alone while an inspector override is held, so hover can't repaint it. A tile gets a flat quad outline at its cell.
 10. **Character edits change the character, not its paperwork**, as /tg/'s View Variables does: a new name changes `Mind.CharacterName`; the ID card and crew record keep theirs and are inspected and edited on their own. Health's **State** offers Alive (revive and heal what killed them) and Dead (kill). Critical shows but can't be picked: it follows from damage.
@@ -43,7 +43,7 @@ Each phase is one PR off `develop`, run through `update-system-docs` before merg
 - [x] `AdminInspectorSubSystem` on the hub via a tier-B recipe (`AdminInspectorHubRecipe`, after `FloorLiquidHubRecipe`, on the bootstrap Run All aggregator). **Protocol-Bump: yes.**
 - [x] RPCs: `CmdOpen(InspectTarget)`, `CmdSetTab(byte)`, `CmdEdit(key, InspectValue)`, `CmdUndo(int entryId)`, `CmdClose()`; replies `TargetSnapshot`, `TargetRefused(reason)`, `TargetClosed(reason)`. Authority, re-check, limiter and bounds as Decision 7.
 - [x] `InspectSnapshot` DTOs (header, sections, rows, fields, log), FishNet-serializable structs. `InspectBuilder` and `IInspectorKind`. Generic and Item kinds; Item has Duplicate (spawn the same item id beside it) and Delete (`Item.Delete()`).
-- [x] Field reflection (Decision 2), the `[AdminEditable]` attribute and its setter binding, with first users `AirLockOpener._autoCloseDelay` and `BasicPowerConsumer.PowerNeeded`.
+- [x] Field reflection (Decision 2), the `[AdminEditable]` attribute and its setter binding, with first users `AirLockOpener._autoCloseDelay` and `BasicPowerConsumer._powerConsumption` (setter `SetPowerNeeded`).
 - [x] `AdminActionLog` with undo. Console commands log through it.
 - [x] A console command `inspect <target>` that prints the snapshot as text (a test seam, and useful headless).
 
@@ -51,20 +51,24 @@ Built differently from the list above (2026-12-11):
 
 - There is no bootstrap Run All aggregator; `AdminInspectorHubRecipe` stands alone like `FloorLiquidHubRecipe` and was run once in batch mode. The type is in `HubComponentTypes`.
 - Tile targets didn't resolve in this phase: the Tile kind brought them in Phase 5, with the bounds check of Decision 5.
-- Generic's **Jump to** moves the admin's own ghost, so it comes with the client (Phase 2). Generic's **Delete** is refused for anything holding a subsystem (the hub).
+- Generic's **Jump to** ships here, through the ghost's existing teleport: `HumanoidGhostController.ServerTeleport`, landing per `GhostJumpRules.Landing`. It is disabled outside a ghost. It sits in `GenericInspectorKind.ObjectSection`, so every kind gets it, and `InspectSubject` carries the admin's connection for it.
+- Generic's **Delete** goes through the owner of the despawn: a tile object comes off the tile map (`IConstructionService.TryClearTile`; the cell frees, atmos and the neighbours hear, and its contents and mounts go with it; refused when the map can't clear it), anything else loses its contents (`ContainerContentsSetup.DeleteAllContents`) before `ServerManager.Despawn`. It is disabled for anything holding a subsystem (the hub). PlayMode `AdminInspectorDeleteScenarios` deletes the test room's dividing wall and checks the cell is free and passes air.
+- **Kinds are found by type**, not listed: `InspectorKinds.All` scans the `SS3D.Systems` assembly for public, non-abstract `IInspectorKind`s with a parameterless constructor, sorted by `Order`, then type name. A new kind is a new file (TECH_DEBT §1.33).
+- **One shared `RequestLimiter`** (`SS3D.Core`) replaces the per-feature limiters: the inspector's 10 a second and the ghost jump's 4. `AdminInspectorSubSystem.Admit` is the static gate (role, then budget), tested in EditMode.
 - The logic is split from the network: `InspectorEngine` builds snapshots and applies edits and undos; the subsystem only admits, limits and sends. EditMode tests drive the engine.
-- Undo is a stack per row: once the newest change to a row is undone, the one before it can be.
+- Undo is a stack per row: once the newest change to a row is undone, the one before it can be. The log is shared, so any admin can undo another admin's change.
+- An int `[AdminEditable]` field is clamped to ±2,000,000,000 as well, so the default float bounds can't wrap it.
 - `AirLockOpener` sits at the 900-line class-size cap, so its setter came in line-neutral.
 - Still open from this phase: the snapshot payload measurement (Risks) and the Windows build, both with Phase 2's first PlayMode round.
 
 ### Phase 2 — Client panel
 
-- [x] `InspectClickInput` and the `InteractionController` stand-down; the fixed keybind row.
-- [x] Here-stack builder (Decision 4); `OutlineState.Inspected`. The tile quad moved to Phase 5.
-- [x] `AdminInspectorUiSubSystem` (self-bootstrapping host on `UiLayer.Hud`), `AdminInspectorAssetPaths` / `AssetCatalog` / builder plus the `UiCatalogRebuildAll` line; `AdminInspector.uss` on `ui-tokens.uss`, ported from the bible's `new.css` inspector block.
-- [x] `AdminInspectorView`: header, Here chips, tabs, scroll body (viewport `overflow: hidden`, rows `flex-shrink: 0`), footer. One renderer per row type, from the machine controls plus small new parts (segmented choice, compact switch, link chip, search with results). Opens by the mouse (`PositionNearCursor`), drags by its header, stays on screen. Rebuilds a section only when its signature changes.
+- [ ] `InspectClickInput` and the `InteractionController` stand-down; the fixed keybind row.
+- [ ] Here-stack builder (Decision 4); `OutlineState.Inspected`. The tile quad moved to Phase 5.
+- [ ] `AdminInspectorUiSubSystem` (self-bootstrapping host on `UiLayer.Hud`), `AdminInspectorAssetPaths` / `AssetCatalog` / builder plus the `UiCatalogRebuildAll` line; `AdminInspector.uss` on `ui-tokens.uss`, ported from the bible's `new.css` inspector block.
+- [ ] `AdminInspectorView`: header, Here chips, tabs, scroll body (viewport `overflow: hidden`, rows `flex-shrink: 0`), footer. One renderer per row type, from the machine controls plus small new parts (segmented choice, compact switch, link chip, search with results). Opens by the mouse (`PositionNearCursor`), drags by its header, stays on screen. Rebuilds a section only when its signature changes.
 - [ ] (Moved to Phase 4, its first user.) Search sources are local assets: items from the Items `AssetDatabase`, tiles from `MapEditorCatalogSo`. Only the chosen id goes to the server, which re-validates it.
-- [x] Escape closes it (field focus first, then panel; `SuppressAction(ToggleMenu)` while open). `InputTextEntryScope` on the search and number fields. Links open the other thing in the same panel, with a back arrow (a client-side history stack).
+- [ ] Escape closes it (field focus first, then panel; `SuppressAction(ToggleMenu)` while open). `InputTextEntryScope` on the search and number fields. Links open the other thing in the same panel, with a back arrow (a client-side history stack).
 
 Built differently from the list above (2026-12-11):
 
@@ -74,7 +78,7 @@ Built differently from the list above (2026-12-11):
 - **The panel's parts are its own**, styled from the bible's compact parts (switch, segmented choice, value field, link chip), not the machine controls: the bible draws compact versions, and the machine controls bring the diegetic tokens. Long choices use the shell's `UiSelect`.
 - **The header drag is the panel's own** (left/top, kept on screen), not `PanelDragManipulator`, which moves by translate and has no reset for reopening at the mouse. It stays in the map editor.
 - **Row undo.** A row carries `UndoId`, the log line its arrow reverses, so Overview and All fields can undo without the Log tab (a field on `InspectRow`; Protocol-Bump).
-- **Jump to** moves the admin's own ghost (`HumanoidGhostController.ServerTeleport`, landing as the ghost jump does); disabled in a body. It sits in `GenericInspectorKind.ObjectSection`, so every kind gets it. `InspectSubject` carries the admin's connection for it.
+- **Jump to** came in Phase 1 (server side); this phase draws it in the footer.
 - **A gone target keeps the panel open** on "X is no longer there", with back and close, instead of closing it.
 - **All fields has a filter** over field names and folds per component (the bible's filter row).
 - Payload measured: a body's All fields snapshot is 12.4 KB (48 components, 201 of 1024 fields), under the 16 KB limit (PlayMode `AdminInspectorScenarios`).
@@ -84,13 +88,13 @@ Built differently from the list above (2026-12-11):
 
 What exists: `HumanHealthController` (`ApplyDamage` brute and burn by zone, `ApplyTreatment`, `RestoreSystemicPools`, `RestoreOrgans`, `SetBloodVolumeRatio`, `ForceBrainDeath`, `Snapshot`), `HumanGibbing.TryServerGib`, the explode path in `ExplodeCommand`, `Mind.CharacterName`, `MindSubSystem.SwapMinds`, `HumanInventory.TryGetTypeContainer`, `ItemSubSystem.SpawnItemInContainer`, `RoleSubSystem.LoadoutEquipmentOf(job)`, `Ragdoll.ServerKnockdown`.
 
-- [x] New domain calls, each in its domain: `HumanHealthController.SetPool(SystemicPool, value)` (replaces `SetBloodVolumeRatio`; `HealthSimulation.WithPool`); `HealthAdmin` (Heal all, brute and burn totals); `RoleSubSystem.ServerReassignJob(entity, job)` and `ServerDressAs(entity, job)`; per-body godmode (`EntityInvincibility.SetServerBody`); the explode path as `StructuralDamage/BodyExplosion`. Bring here uses `BodyMover.ServerTeleport`.
-- [x] Character kind (`CharacterInspectorKind`, Order 100): Identity (name, job, player), Health (state, brute, burn, toxin, oxygen debt, blood; Heal all, Gib, Explode), Control (godmode, take control, bring here), Outfit (every slot with a link to its item, Dress as a job, Strip).
-- [x] Brute and burn show totals. Lowering one heals every zone by the same share (`ApplyTreatment`); raising it is a chest hit (`ApplyDamage`), so worn armor takes its share.
+- [ ] New domain calls, each in its domain: `HumanHealthController.SetPool(SystemicPool, value)` (replaces `SetBloodVolumeRatio`; `HealthSimulation.WithPool`); `HealthAdmin` (Heal all, brute and burn totals); `RoleSubSystem.ServerReassignJob(entity, job)` and `ServerDressAs(entity, job)`; per-body godmode (`EntityInvincibility.SetServerBody`); the explode path as `StructuralDamage/BodyExplosion`. Bring here uses `BodyMover.ServerTeleport`.
+- [ ] Character kind (`CharacterInspectorKind`, Order 100): Identity (name, job, player), Health (state, brute, burn, toxin, oxygen debt, blood; Heal all, Gib, Explode), Control (godmode, take control, bring here), Outfit (every slot with a link to its item, Dress as a job, Strip).
+- [ ] Brute and burn show totals. Lowering one heals every zone by the same share (`ApplyTreatment`); raising it is a chest hit (`ApplyDamage`), so worn armor takes its share.
 - [ ] Freeze (no moving, no actions, survives a knockdown): a new body state through the body timeline, its own step after this phase (owner's decision, 2026-12-11).
 - [ ] Revive a dead body: death disposes the body's hands, inventory and movement on every machine and moves the player to a ghost, so it needs death reworked first. Its own effort (owner's decision, 2026-12-11).
-- [x] The slot search (replace one slot's item): built in Phase 4 as Put on.
-- [x] **Version-Bump: minor** (the first complete kind), in the Phase 3 commit.
+- [ ] The slot search (replace one slot's item): built in Phase 4 as Put on.
+- [ ] **Version-Bump: minor** (the first complete kind), in the Phase 3 commit.
 
 Built differently from the list above (2026-12-11):
 
@@ -108,10 +112,10 @@ Built differently from the list above (2026-12-11):
 
 What exists: `AttachedContainer` (`Items`, `AddItem`, `RemoveItem`, `Dump`, `Purge`, `CanContainItem`, `Size`), `Locker.ServerSetOpen`, `Locker.IsLocked`, `NetworkedOpenable.SetOpenState`, `SpawnItemInContainer`.
 
-- [x] The search row from Phase 2 (`InspectRowType.Search`, `InspectSearchField`): a field over this client's Items `AssetDatabase` (`InspectItemCatalog`; tiles from `MapEditorCatalogSo` come in Phase 5); only the picked id and a count go to the server, which checks the id against its own database (`InspectItems.Resolve`) and bounds the count.
-- [x] Container kind (`ContainerInspectorKind`, Order 200): the lid (open, locked, the access it asks for), contents as cells (`InspectRowType.Cell`: × deletes, a click inspects the item), Add item with a count (up to 20), refused with a reason when it doesn't fit, Tip out, Delete all.
-- [x] No weld row until lockers and crates can be welded (the bible draws one).
-- [x] **Protocol-Bump: yes** (two row types).
+- [ ] The search row from Phase 2 (`InspectRowType.Search`, `InspectSearchField`): a field over this client's Items `AssetDatabase` (`InspectItemCatalog`; tiles from `MapEditorCatalogSo` come in Phase 5); only the picked id and a count go to the server, which checks the id against its own database (`InspectItems.Resolve`) and bounds the count.
+- [ ] Container kind (`ContainerInspectorKind`, Order 200): the lid (open, locked, the access it asks for), contents as cells (`InspectRowType.Cell`: × deletes, a click inspects the item), Add item with a count (up to 20), refused with a reason when it doesn't fit, Tip out, Delete all.
+- [ ] No weld row until lockers and crates can be welded (the bible draws one).
+- [ ] **Protocol-Bump: yes** (two row types).
 
 Built differently from the list above (2026-12-12):
 
@@ -127,10 +131,10 @@ Built differently from the list above (2026-12-12):
 
 What exists: `TileChunk.GetTileLocations`, `IConstructionService.TryPlaceTile(replaceExisting)` and `TryClearTile`, `AreaSubSystem.TryGetAreaForTile` and `TryPaintArea`, `AtmosSimulation` reads plus `SetTemperature`, `TryAddMolesAtTemperature`, `TryRemoveMoles`, `HoldCell`, `ServerExposeHeat`.
 
-- [x] Tile targets resolve (`TryResolve`; `TileInspectorKind.IsOnMap`: a coordinate within ±100000, on the loaded map, with a chunk covering it); the Here row's tile chip (the tile under the first hit, last in the row) and the tile's outline, both from Phase 2.
-- [x] Tile kind (`TileInspectorKind`, Order 400): layers top to bottom as `Layer` rows (swap from the tile catalog, remove); Clear tile; Spawn here. Air (`TileInspectorAir`): pressure (scales the moles), temperature, mix; Normal air, Vacuum, Ignite. Area: pick an area (`TryPaintArea` on one tile).
-- [x] Undo for a layer re-places the old tile object (`InspectTiles`, through `TileMap.RecordRemovals`).
-- [x] **Protocol-Bump: yes** (the `Layer` row type).
+- [ ] Tile targets resolve (`TryResolve`; `TileInspectorKind.IsOnMap`: a coordinate within ±100000, on the loaded map, with a chunk covering it); the Here row's tile chip (the tile under the first hit, last in the row) and the tile's outline, both from Phase 2.
+- [ ] Tile kind (`TileInspectorKind`, Order 400): layers top to bottom as `Layer` rows (swap from the tile catalog, remove); Clear tile; Spawn here. Air (`TileInspectorAir`): pressure (scales the moles), temperature, mix; Normal air, Vacuum, Ignite. Area: pick an area (`TryPaintArea` on one tile).
+- [ ] Undo for a layer re-places the old tile object (`InspectTiles`, through `TileMap.RecordRemovals`).
+- [ ] **Protocol-Bump: yes** (the `Layer` row type).
 
 Built differently from the list above (2026-12-12):
 
@@ -147,10 +151,10 @@ Built differently from the list above (2026-12-12):
 
 What exists: `AirLockOpener` (`IsOpen`, `ServerDebugHoldOpen`, `ServerCloseFromInteraction`, `IsWelded`, `ServerSetWelded`, `IsBolted`, `IsPowered`), `MachineWiring` (bolts, lamps, `ServerAct`), `AirLockAccessGate.ResolveRequiredAccess`, `AreaSubSystem.TryGetEffectiveApcForDevice`.
 
-- [x] New domain calls: `MachineWiring.ServerSetBolted(bool)` (`WireBoard.SetBolted`: an admin override that ignores wire state and power); emergency access and a per-door required-access setter on `AirLockAccessGate` (`ServerSetEmergencyAccess`, `ServerSetRequiredAccess(mask, needsAll)`, `ServerClearRequiredAccess`); `IdAccessSubSystem.CheckAccess(…, needsAll)`.
-- [x] Door kind (`DoorInspectorKind`, Order 300): position, bolted, welded, emergency access, close delay; powered (read-only) with a link to its APC; the wiring's state line and lamps (read-only); access tags (`Tag` rows: × removes, Add access searches the levels) with Needs (any one / all).
-- [x] No integrity row until airlocks carry a `BreakableDevice`.
-- [x] **Protocol-Bump: yes** (the `Tag` row type).
+- [ ] New domain calls: `MachineWiring.ServerSetBolted(bool)` (`WireBoard.SetBolted`: an admin override that ignores wire state and power); emergency access and a per-door required-access setter on `AirLockAccessGate` (`ServerSetEmergencyAccess`, `ServerSetRequiredAccess(mask, needsAll)`, `ServerClearRequiredAccess`); `IdAccessSubSystem.CheckAccess(…, needsAll)`.
+- [ ] Door kind (`DoorInspectorKind`, Order 300): position, bolted, welded, emergency access, close delay; powered (read-only) with a link to its APC; the wiring's state line and lamps (read-only); access tags (`Tag` rows: × removes, Add access searches the levels) with Needs (any one / all).
+- [ ] No integrity row until airlocks carry a `BreakableDevice`.
+- [ ] **Protocol-Bump: yes** (the `Tag` row type).
 
 Built differently from the list above (2026-12-12):
 
@@ -166,14 +170,14 @@ Built differently from the list above (2026-12-12):
 
 The owner checked the panel against the bible (2026-12-12): the colours and parts didn't match, and items had no pictures. Every screen was redone to the card:
 
-- [x] `AdminInspector.uss` rewritten from the bible's `n-insp` parts and the machine skin: the 460 px card, Disket labels on Kode values, the segmented white-plate tabs and choices, `panel-section` sections with a rule under the head, `steel-button` buttons with icons (primary white plate, danger red), bars in their tone, pill chips and tags. New tokens: `--ui-section`, `--ui-hud-well-hover`, and the category colours `--ui-cat-power`, `--ui-cat-atmos`, `--ui-cat-medical`, `--ui-cat-trade`.
-- [x] The badge and section icons take their category's colour (`insp-cat--<category>`); the status is a tag with an icon.
-- [x] Every icon in the bible's set (`gameplay/dress.js`) is mapped: Heroicons, plus game-icons for door, bolt, damage types, crate, hatch, pipe and the rest.
-- [x] A footer under the body holds what the bible puts there on every tab: Jump to, Bring here, Duplicate, then Delete pushed right (`InspectSnapshot.Foot`, `InspectBuilder.Foot`).
-- [x] Rows carry an icon and a tone (`InspectRow.Icon`, `InspectRow.Tone`; `WithIcon`, `WithBar`, `AsPrimary`): links draw their thing's icon and an arrow, damage rows a bar coloured by how hurt, meters their tone.
-- [x] Cells and worn slots draw the item's own picture (`Item.ItemSprite` of the spawned object, `InspectItemPictures`); the box glyph when there is none. The outfit is the bible's slot grid (`Slot` rows), not links.
-- [x] Log lines have a time column, an Undo button with its icon and an Undone tag; the search's hits sit in a box with a white Add plate on hover.
-- [x] **Protocol-Bump: yes** (`InspectRow.Icon`, `Tone`, the `Primary` flag; `InspectSnapshot.StatusIcon`, `Foot`).
+- [ ] `AdminInspector.uss` rewritten from the bible's `n-insp` parts and the machine skin: the 460 px card, Disket labels on Kode values, the segmented white-plate tabs and choices, `panel-section` sections with a rule under the head, `steel-button` buttons with icons (primary white plate, danger red), bars in their tone, pill chips and tags. New tokens: `--ui-section`, `--ui-hud-well-hover`, and the category colours `--ui-cat-power`, `--ui-cat-atmos`, `--ui-cat-medical`, `--ui-cat-trade`.
+- [ ] The badge and section icons take their category's colour (`insp-cat--<category>`); the status is a tag with an icon.
+- [ ] Every icon in the bible's set (`gameplay/dress.js`) is mapped: Heroicons, plus game-icons for door, bolt, damage types, crate, hatch, pipe and the rest.
+- [ ] A footer under the body holds what the bible puts there on every tab: Jump to, Bring here, Duplicate, then Delete pushed right (`InspectSnapshot.Foot`, `InspectBuilder.Foot`).
+- [ ] Rows carry an icon and a tone (`InspectRow.Icon`, `InspectRow.Tone`; `WithIcon`, `WithBar`, `AsPrimary`): links draw their thing's icon and an arrow, damage rows a bar coloured by how hurt, meters their tone.
+- [ ] Cells and worn slots draw the item's own picture (`Item.ItemSprite` of the spawned object, `InspectItemPictures`); the box glyph when there is none. The outfit is the bible's slot grid (`Slot` rows), not links.
+- [ ] Log lines have a time column, an Undo button with its icon and an Undone tag; the search's hits sit in a box with a white Add plate on hover.
+- [ ] **Protocol-Bump: yes** (`InspectRow.Icon`, `Tone`, the `Primary` flag; `InspectSnapshot.StatusIcon`, `Foot`).
 
 Built differently from the bible:
 

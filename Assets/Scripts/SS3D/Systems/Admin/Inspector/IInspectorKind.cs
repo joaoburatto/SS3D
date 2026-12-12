@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using FishNet.Connection;
 using FishNet.Object;
 using UnityEngine;
@@ -12,7 +14,7 @@ namespace SS3D.Systems.Admin.Inspector
     /// </summary>
     public interface IInspectorKind
     {
-        /// <summary>Lower goes first: Character, Container, Door, Tile, Item, Generic (Decision 4).</summary>
+        /// <summary>Lower goes first (Decision 4): Item is 500 and Generic, which matches anything, 1000; a more specific kind goes below 500.</summary>
         int Order { get; }
 
         bool Matches(InspectSubject subject);
@@ -20,7 +22,7 @@ namespace SS3D.Systems.Admin.Inspector
         void Build(InspectSubject subject, InspectBuilder builder);
     }
 
-    /// <summary>A resolved target: the root object of a spawned thing. Tiles come with the Tile kind (Phase 5).</summary>
+    /// <summary>A resolved target: the root object of a spawned thing.</summary>
     public readonly struct InspectSubject
     {
         public InspectSubject(InspectTarget target, GameObject root, NetworkObject networkObject, string admin,
@@ -42,14 +44,14 @@ namespace SS3D.Systems.Admin.Inspector
         public NetworkConnection Connection { get; }
     }
 
-    /// <summary>The kinds, in the order they are tried. Add a new kind here.</summary>
+    /// <summary>
+    /// The kinds, in the order they are tried. Found by type: a new kind is a public, non-abstract
+    /// <see cref="IInspectorKind"/> with a parameterless constructor in this assembly, and no list needs editing
+    /// (TECH_DEBT §1.33). Kinds with the same <see cref="IInspectorKind.Order"/> go by type name.
+    /// </summary>
     public static class InspectorKinds
     {
-        public static readonly IReadOnlyList<IInspectorKind> All = Sorted(new IInspectorKind[]
-        {
-            new ItemInspectorKind(),
-            new GenericInspectorKind(),
-        });
+        public static readonly IReadOnlyList<IInspectorKind> All = Sorted(Discover());
 
         public static IInspectorKind For(InspectSubject subject)
         {
@@ -64,26 +66,40 @@ namespace SS3D.Systems.Admin.Inspector
             return null;
         }
 
-        internal static IInspectorKind[] Sorted(IInspectorKind[] kinds)
+        /// <summary>One instance of every kind in this assembly, unsorted.</summary>
+        internal static IInspectorKind[] Discover()
         {
-            // Stable, so kinds with the same order keep the order they were listed in.
-            List<IInspectorKind> list = new(kinds);
-            IInspectorKind[] sorted = new IInspectorKind[list.Count];
-            for (int i = 0; i < sorted.Length; i++)
+            List<IInspectorKind> kinds = new();
+            Type[] types;
+            try
             {
-                int best = 0;
-                for (int j = 1; j < list.Count; j++)
-                {
-                    if (list[j].Order < list[best].Order)
-                    {
-                        best = j;
-                    }
-                }
-
-                sorted[i] = list[best];
-                list.RemoveAt(best);
+                types = typeof(IInspectorKind).Assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException e)
+            {
+                types = e.Types;
             }
 
+            foreach (Type type in types)
+            {
+                if (type != null && type.IsClass && type.IsPublic && !type.IsAbstract && typeof(IInspectorKind).IsAssignableFrom(type)
+                    && type.GetConstructor(Type.EmptyTypes) != null)
+                {
+                    kinds.Add((IInspectorKind)Activator.CreateInstance(type));
+                }
+            }
+
+            return kinds.ToArray();
+        }
+
+        internal static IInspectorKind[] Sorted(IInspectorKind[] kinds)
+        {
+            IInspectorKind[] sorted = (IInspectorKind[])kinds.Clone();
+            Array.Sort(sorted, (a, b) =>
+            {
+                int byOrder = a.Order.CompareTo(b.Order);
+                return byOrder != 0 ? byOrder : string.CompareOrdinal(a.GetType().FullName, b.GetType().FullName);
+            });
             return sorted;
         }
     }

@@ -1,7 +1,10 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using SS3D.Attributes;
+using SS3D.Core;
+using SS3D.Core.Behaviours;
 using SS3D.Systems.Admin;
 using SS3D.Systems.Admin.Inspector;
 using SS3D.Systems.Electricity;
@@ -14,6 +17,8 @@ namespace SS3D.Tests.EditMode
     /// <summary>The admin inspector's server core without a network (Documents/architecture/2026-12_admin-inspector.md, Phase 1).</summary>
     public sealed class AdminInspectorTests
     {
+        private const BindingFlags DeclaredFields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
         private GameObject _root;
 
         [TearDown]
@@ -77,8 +82,8 @@ namespace SS3D.Tests.EditMode
         [Test]
         public void Limiter_TakesTenASecondPerClient()
         {
-            InspectorLimiter limiter = new();
-            for (int i = 0; i < InspectorLimiter.MaxPerWindow; i++)
+            RequestLimiter limiter = new(AdminInspectorSubSystem.MaxRequestsPerSecond);
+            for (int i = 0; i < limiter.MaxPerWindow; i++)
             {
                 Assert.IsTrue(limiter.TryTake(7, 10.0 + i * 0.01));
             }
@@ -265,6 +270,96 @@ namespace SS3D.Tests.EditMode
             Assert.AreNotEqual(before, InspectorEngine.Signature(engine.Snapshot(Subject(), InspectTab.Fields)));
         }
 
+        [Test]
+        public void Signature_ChangesWithTheFooterAndOptions()
+        {
+            InspectRow jump = new() { Type = InspectRowType.Action, Key = GenericInspectorKind.JumpKey, Label = "Jump to", Flags = InspectRowFlags.Disabled };
+            InspectRow choice = new() { Type = InspectRowType.Choice, Key = "k", Label = "Mode", Options = new[] { "A", "B" } };
+            InspectSnapshot snapshot = new()
+            {
+                Name = "Door",
+                Sections = new[] { new InspectSection { Title = "Door", Rows = new[] { choice } } },
+                Foot = new[] { jump },
+            };
+            int before = InspectorEngine.Signature(snapshot);
+
+            jump.Flags = 0;
+            snapshot.Foot = new[] { jump };
+            Assert.AreNotEqual(before, InspectorEngine.Signature(snapshot), "Jump to turning on is pushed");
+
+            jump.Flags = InspectRowFlags.Disabled;
+            snapshot.Foot = new[] { jump };
+            choice.Options = new[] { "A", "C" };
+            snapshot.Sections = new[] { new InspectSection { Title = "Door", Rows = new[] { choice } } };
+            Assert.AreNotEqual(before, InspectorEngine.Signature(snapshot), "A changed option is pushed");
+        }
+
+        // ---- Who may ask ----
+
+        [Test]
+        public void Admit_RefusesANonAdmin_WithoutSpendingTheBudget()
+        {
+            RequestLimiter limiter = new(AdminInspectorSubSystem.MaxRequestsPerSecond);
+            for (int i = 0; i < 50; i++)
+            {
+                Assert.AreEqual(InspectRefusal.NotAdmin, AdminInspectorSubSystem.Admit(false, limiter, 3, 10.0));
+            }
+
+            Assert.AreEqual(0, limiter.TrackedClients, "A refused non-admin leaves no history");
+            for (int i = 0; i < limiter.MaxPerWindow; i++)
+            {
+                Assert.IsNull(AdminInspectorSubSystem.Admit(true, limiter, 3, 10.0 + i * 0.01));
+            }
+
+            Assert.AreEqual(InspectRefusal.RateLimited, AdminInspectorSubSystem.Admit(true, limiter, 3, 10.5));
+            Assert.AreEqual(InspectRefusal.NotAdmin, AdminInspectorSubSystem.Admit(false, limiter, 3, 10.5), "The role is checked first");
+        }
+
+        [Test]
+        public void EveryAdminEditableInTheGame_BindsToItsSetter()
+        {
+            int found = 0;
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                string name = assembly.GetName().Name;
+                if (!name.StartsWith("SS3D", StringComparison.Ordinal) || name.StartsWith("SS3D.Tests", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                foreach (Type type in assembly.GetTypes())
+                {
+                    foreach (FieldInfo field in type.GetFields(DeclaredFields))
+                    {
+                        if (!field.IsDefined(typeof(AdminEditableAttribute), false))
+                        {
+                            continue;
+                        }
+
+                        found++;
+                        FieldPlan plan = FieldPlan.TryCreate(field);
+                        Assert.IsNotNull(plan, $"{type.Name}.{field.Name} isn't read by the inspector (public or [SerializeField], or a SyncVar)");
+                        Assert.IsTrue(plan.IsEditable, $"{type.Name}.{field.Name}: {plan.BindError}");
+                    }
+                }
+            }
+
+            Assert.GreaterOrEqual(found, 2, "The scan finds the airlock's and the power consumer's fields");
+        }
+
+        [Test]
+        public void AnIntField_WithDefaultBounds_DoesNotWrap()
+        {
+            _root = new GameObject("Counter");
+            Counter counter = _root.AddComponent<Counter>();
+            InspectorEngine engine = new(null);
+
+            Assert.IsTrue(engine.TryEdit(Subject(), KeyOf(engine, "_count"), InspectValue.Of(float.MaxValue), out _, out string detail), detail);
+            Assert.Greater(counter.Count, 0, "A huge value stays positive");
+            Assert.IsTrue(engine.TryEdit(Subject(), KeyOf(engine, "_count"), InspectValue.Of(-float.MaxValue), out _, out detail), detail);
+            Assert.Less(counter.Count, 0, "A huge negative value stays negative");
+        }
+
         // ---- Kinds ----
 
         [Test]
@@ -409,6 +504,19 @@ namespace SS3D.Tests.EditMode
             Assert.AreEqual(GenericInspectorKind.DeleteKey, delete.Key);
             Assert.IsTrue((delete.Flags & InspectRowFlags.Danger) != 0);
             Assert.IsTrue(GenericInspectorKind.CanDelete(_root));
+
+            GameObject holder = new("Systems");
+            holder.transform.SetParent(_root.transform);
+            holder.AddComponent<FakeSubSystem>();
+            InspectorEngine engine = new(null);
+            Assert.IsFalse(GenericInspectorKind.CanDelete(_root), "A subsystem below the root keeps it");
+            InspectRow refused = engine.Snapshot(Subject(), InspectTab.Overview).Foot.Single(r => r.Key == GenericInspectorKind.DeleteKey);
+            Assert.IsTrue((refused.Flags & InspectRowFlags.Disabled) != 0, "Delete is disabled on a subsystem holder");
+            Assert.AreEqual("Part of the station's systems", refused.Hint);
+            Assert.IsFalse(engine.TryEdit(Subject(), GenericInspectorKind.DeleteKey, default, out InspectRefusal refusal, out _),
+                "A client that sends Delete anyway is refused");
+            Assert.AreEqual(InspectRefusal.NoSuchRow, refusal);
+            Assert.IsTrue(_root != null && holder != null, "Nothing was deleted");
         }
 
         [Test]
@@ -472,6 +580,20 @@ namespace SS3D.Tests.EditMode
             }
 
             public void SetMode(Mode mode) => _mode = mode;
+        }
+
+        private sealed class Counter : MonoBehaviour
+        {
+            [SerializeField, AdminEditable(nameof(SetCount))]
+            private int _count;
+
+            public int Count => _count;
+
+            public void SetCount(int count) => _count = count;
+        }
+
+        private sealed class FakeSubSystem : MonoBehaviour, ISubSystem
+        {
         }
 
         private sealed class BadBindings : MonoBehaviour

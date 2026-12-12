@@ -1,18 +1,28 @@
 using System.Collections.Generic;
 
-namespace SS3D.Systems.Admin.Inspector
+namespace SS3D.Core
 {
     /// <summary>
-    /// Server: at most <see cref="MaxPerWindow"/> inspector requests (open, tab, edit, undo, close together) per client in
-    /// any <see cref="WindowSeconds"/>; the rest are refused (Documents/architecture/2026-12_admin-inspector.md, Decision 7).
-    /// A client's history goes when it disconnects. Times are seconds on any monotonic clock.
+    /// Server: at most <see cref="MaxPerWindow"/> requests per client in any <see cref="WindowSeconds"/>; the rest are
+    /// refused. A feature keeps one per set of RPCs it limits together (ghost jump's list and jump, the admin inspector's
+    /// requests) and forgets a client when it disconnects. Times are seconds on any monotonic clock.
     /// </summary>
-    public sealed class InspectorLimiter
+    public sealed class RequestLimiter
     {
-        public const int MaxPerWindow = 10;
-        public const double WindowSeconds = 1.0;
-
         private readonly Dictionary<int, Queue<double>> _requests = new();
+
+        public RequestLimiter(int maxPerWindow, double windowSeconds = 1.0)
+        {
+            MaxPerWindow = maxPerWindow;
+            WindowSeconds = windowSeconds;
+        }
+
+        public int MaxPerWindow { get; }
+
+        public double WindowSeconds { get; }
+
+        /// <summary>Clients with a request history; for tests.</summary>
+        public int TrackedClients => _requests.Count;
 
         /// <summary>Counts a request from <paramref name="clientId"/>; false when it is over the limit and refused.</summary>
         public bool TryTake(int clientId, double now)
@@ -39,8 +49,5 @@ namespace SS3D.Systems.Admin.Inspector
         public void Forget(int clientId) => _requests.Remove(clientId);
 
         public void Clear() => _requests.Clear();
-
-        /// <summary>Clients with a request history; for tests.</summary>
-        public int TrackedClients => _requests.Count;
     }
 }

@@ -20,15 +20,18 @@ namespace SS3D.Systems.Admin.Inspector
     /// <summary>
     /// The admin inspector's network side (Documents/architecture/2026-12_admin-inspector.md). An Administrator opens a
     /// session on a target; the server sends the open tab's snapshot and re-sends it, four times a second, whenever it
-    /// changes. Edits and undos name a row key. Every request re-checks the role and shares one limiter. The session ends
+    /// changes. Edits and undos name a row key. Every request but close re-checks the role and shares one limiter. The session ends
     /// on close, disconnect, losing the role, or the target going. Lives on the NetworkSystemsHub.
     /// </summary>
     public sealed class AdminInspectorSubSystem : NetworkSubSystem
     {
         public const int MaxKeyLength = 64;
+
+        /// <summary>Inspector requests (open, tab, edit, undo) a client may send in a second, together (Decision 7).</summary>
+        public const int MaxRequestsPerSecond = 10;
         private const float TickSeconds = 0.25f;
 
-        private static InspectorLimiter Limiter = new();
+        private static RequestLimiter Limiter = new(MaxRequestsPerSecond);
         private static ServerManager SubscribedServer;
 
         private readonly Dictionary<int, InspectorSession> _sessions = new();
@@ -66,7 +69,7 @@ namespace SS3D.Systems.Admin.Inspector
             }
 
             SubscribedServer = null;
-            Limiter = new InspectorLimiter();
+            Limiter = new RequestLimiter(MaxRequestsPerSecond);
         }
 
         public override void OnStartServer()
@@ -173,7 +176,7 @@ namespace SS3D.Systems.Admin.Inspector
 
         // ---- RPCs ----
 
-        [AuthorityCheck(AuthorityKind.Admin, "Re-checks Administrator per request (IsAdministrator), rate-limited by InspectorLimiter")]
+        [AuthorityCheck(AuthorityKind.Admin, "Re-checks Administrator per request (IsAdministrator), rate-limited by RequestLimiter")]
         [ServerRpc(RequireOwnership = false)]
         private void CmdOpen(InspectTarget target, NetworkConnection conn = null)
         {
@@ -193,7 +196,7 @@ namespace SS3D.Systems.Admin.Inspector
             Push(session, true);
         }
 
-        [AuthorityCheck(AuthorityKind.Admin, "Re-checks Administrator per request (IsAdministrator), rate-limited by InspectorLimiter")]
+        [AuthorityCheck(AuthorityKind.Admin, "Re-checks Administrator per request (IsAdministrator), rate-limited by RequestLimiter")]
         [ServerRpc(RequireOwnership = false)]
         private void CmdSetTab(byte tab, NetworkConnection conn = null)
         {
@@ -264,11 +267,11 @@ namespace SS3D.Systems.Admin.Inspector
             Push(session, false);
         }
 
-        [AuthorityCheck(AuthorityKind.Admin, "Only removes the caller's own session; rate-limited by InspectorLimiter")]
+        [AuthorityCheck(AuthorityKind.Admin, "Only removes the caller's own session; not rate-limited, since it only frees state")]
         [ServerRpc(RequireOwnership = false)]
         private void CmdClose(NetworkConnection conn = null)
         {
-            if (conn != null && Limiter.TryTake(conn.ClientId, Time.unscaledTimeAsDouble))
+            if (conn != null)
             {
                 _sessions.Remove(conn.ClientId);
             }
@@ -307,20 +310,38 @@ namespace SS3D.Systems.Admin.Inspector
                 return false;
             }
 
-            if (!IsAdministrator(conn, out ckey))
+            bool isAdmin = IsAdministrator(conn, out ckey);
+            InspectRefusal? refusal = Admit(isAdmin, Limiter, conn.ClientId, Time.unscaledTimeAsDouble);
+            if (refusal == null)
+            {
+                return true;
+            }
+
+            if (refusal == InspectRefusal.NotAdmin)
             {
                 Log.Warning(this, "Refused admin inspector request from non-admin client {clientId} ({ckey})", Logs.ServerOnly, conn.ClientId, ckey ?? "-");
                 TargetRefused(conn, InspectRefusal.NotAdmin, "Administrators only");
-                return false;
             }
-
-            if (!Limiter.TryTake(conn.ClientId, Time.unscaledTimeAsDouble))
+            else
             {
                 TargetRefused(conn, InspectRefusal.RateLimited, "Too many requests");
-                return false;
             }
 
-            return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The gate every inspector request but close passes: null when admitted, else why not. The role is checked
+        /// first, so a non-admin never spends an admin's budget.
+        /// </summary>
+        internal static InspectRefusal? Admit(bool isAdministrator, RequestLimiter limiter, int clientId, double now)
+        {
+            if (!isAdministrator)
+            {
+                return InspectRefusal.NotAdmin;
+            }
+
+            return limiter.TryTake(clientId, now) ? null : InspectRefusal.RateLimited;
         }
 
         private bool TryGetSession(NetworkConnection conn, out InspectorSession session)

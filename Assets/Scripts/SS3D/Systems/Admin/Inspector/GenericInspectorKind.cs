@@ -1,10 +1,13 @@
 using FishNet;
 using FishNet.Connection;
 using FishNet.Object;
+using SS3D.Core;
 using SS3D.Core.Behaviours;
 using SS3D.Data.AssetDatabases;
 using SS3D.Systems.Entities.Humanoid;
 using SS3D.Systems.Entities.Observing;
+using SS3D.Systems.Inventory.Containers;
+using SS3D.Systems.Tile;
 using UnityEngine;
 
 namespace SS3D.Systems.Admin.Inspector
@@ -26,14 +29,34 @@ namespace SS3D.Systems.Admin.Inspector
         {
             builder.Header(DisplayName(subject.Root), PrefabId(subject.Root), "cube", "access");
             ObjectSection(subject, builder);
-            NetworkObject networkObject = subject.NetworkObject;
-            string refusal = CanDelete(subject.Root) ? null : "Part of the station's systems";
-            builder.Foot.Action(DeleteKey, "Delete", () =>
+            GameObject root = subject.Root;
+            string refusal = CanDelete(root) ? null : "Part of the station's systems";
+            builder.Foot.Action(DeleteKey, "Delete", () => Delete(root), danger: true, disabledReason: refusal).WithIcon("trash");
+        }
+
+        /// <summary>
+        /// Server: removes <paramref name="root"/> through the owner of its despawn. A tile object comes off the tile map
+        /// (<see cref="IConstructionService.TryClearTile"/>: the cell frees, atmos and the neighbours hear, its contents and
+        /// mounts go with it); anything else loses its contents first (<see cref="ContainerContentsSetup.DeleteAllContents"/>),
+        /// so nothing stored is destroyed as a child of a despawned object.
+        /// </summary>
+        public static string Delete(GameObject root)
+        {
+            string name = DisplayName(root);
+            if (root.TryGetComponent(out PlacedTileObject placed))
             {
-                string name = DisplayName(subject.Root);
-                InstanceFinder.ServerManager.Despawn(networkObject.gameObject);
+                if (!SubSystems.TryGet(out TileSubSystem tiles) || tiles.Construction == null
+                    || !tiles.Construction.TryClearTile(new Vector3(placed.WorldOrigin.x, 0f, placed.WorldOrigin.y), placed.Layer, placed.Direction).Success)
+                {
+                    throw new InspectRefusedException("The tile map couldn't clear " + name);
+                }
+
                 return "Deleted " + name;
-            }, danger: true, disabledReason: refusal).WithIcon("trash");
+            }
+
+            ContainerContentsSetup.DeleteAllContents(root);
+            InstanceFinder.ServerManager.Despawn(root);
+            return "Deleted " + name;
         }
 
         /// <summary>The Object section every kind ends with: prefab, position, parent, network id; and Jump to, first in the footer.</summary>
