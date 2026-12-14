@@ -1,0 +1,1469 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e37d3dc04ae4c39aa6d33a352b00c0d, type: 3}
+  m_Name: BoxStationConversion
+  m_EditorClassIdentifier: 
+  mapTags:
+  - experimental_walls
+  rows:
+  - original: Space
+    path: /turf/space
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 0}
+    extra: {fileID: 0}
+    status: 0
+    note: Stays empty.
+  - original: Steel floor
+    path: /turf/simulated/floor/plasteel
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: e77f505eb5c5d0d4bb1e03eac74b110e, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Freezer floor
+    path: /turf/simulated/floor/plasteel
+    iconState: freezerfloor
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 25be02ea9da9a7c4a827a087ceda53b2, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D-Art has FreezerFloorTile, not imported yet.
+  - original: Showroom floor
+    path: /turf/simulated/floor/plasteel
+    iconState: showroomfloor
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 25be02ea9da9a7c4a827a087ceda53b2, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D-Art has ShowroomFloor, not imported yet.
+  - original: Cult floor
+    path: /turf/simulated/floor/plasteel
+    iconState: cult
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: b622e4e026768f94db46346670bfe8bd, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No chapel or cult floor yet.
+  - original: Chapel floor
+    path: /turf/simulated/floor/plasteel
+    iconState: chapel
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: b622e4e026768f94db46346670bfe8bd, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No chapel floor yet; SS13 draws its pattern from dir.
+  - original: Dark floor
+    path: /turf/simulated/floor/plasteel/dark
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: b622e4e026768f94db46346670bfe8bd, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Also /full and /edge.
+  - original: White floor
+    path: /turf/simulated/floor/plasteel/white
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: ce581c68478019e4582babf1d40e07c5, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Also /full.
+  - original: Steel floor, airless
+    path: /turf/simulated/floor/plasteel/airless
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: e77f505eb5c5d0d4bb1e03eac74b110e, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: No air is a Markers (starting air) matter.
+  - original: Solar panel floor
+    path: /turf/simulated/floor/plasteel/airless
+    iconState: solarpanel
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: b622e4e026768f94db46346670bfe8bd, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No solar floor yet.
+  - original: Fake stairs
+    path: /turf/simulated/floor/plasteel/fakestairs
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: e77f505eb5c5d0d4bb1e03eac74b110e, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No stairs yet.
+  - original: Stairs
+    path: /turf/simulated/floor/plasteel/stairs
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: e77f505eb5c5d0d4bb1e03eac74b110e, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No stairs yet.
+  - original: Reactor pool
+    path: /turf/simulated/floor/plasteel/reactor_pool
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 8b146e92e6684d6409210305f3ecf657, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No pool floor yet; also its walls, ladder and filter.
+  - original: Plating
+    path: /turf/simulated/floor/plating
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 8b146e92e6684d6409210305f3ecf657, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Also /airless.
+  - original: Wood floor
+    path: /turf/simulated/floor/wood
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 15ee2353c90025a4f957f827af80a969, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Reinforced floor
+    path: /turf/simulated/floor/engine
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 559b9e571a84e004898a7a52457d0f36, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Also airless, vacuum, xenobio and the gas tank floors; their gas is a Markers
+      (starting air) matter.
+  - original: Red carpet
+    path: /turf/simulated/floor/carpet
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Grimy carpet
+    path: /turf/simulated/floor/carpet/grimey
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D has one carpet colour.
+  - original: Arcade carpet
+    path: /turf/simulated/floor/carpet/arcade
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D has one carpet colour.
+  - original: Black carpet
+    path: /turf/simulated/floor/carpet/black
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D has one carpet colour.
+  - original: Royal black carpet
+    path: /turf/simulated/floor/carpet/royalblack
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D has one carpet colour.
+  - original: Royal blue carpet
+    path: /turf/simulated/floor/carpet/royalblue
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D has one carpet colour.
+  - original: Green carpet
+    path: /turf/simulated/floor/carpet/green
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D has one carpet colour.
+  - original: Cyan carpet
+    path: /turf/simulated/floor/carpet/cyan
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D has one carpet colour.
+  - original: Blue carpet
+    path: /turf/simulated/floor/carpet/blue
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 98fb7280c58adb948b5c40748ec9c747, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D has one carpet colour.
+  - original: Grass
+    path: /turf/simulated/floor/grass
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 94f657c606640c84084b1d4850cd4222, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Also jungle and no_creep.
+  - original: Sand
+    path: /turf/simulated/floor/beach/sand
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 97015f0f3d951bb418a335227752f6a0, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No sand floor yet.
+  - original: Water
+    path: /turf/simulated/floor/beach/water
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 8b146e92e6684d6409210305f3ecf657, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No water floor yet.
+  - original: AI circuit floor
+    path: /turf/simulated/floor/bluegrid
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: b622e4e026768f94db46346670bfe8bd, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D-Art has CircuitFloor, not imported yet.
+  - original: Catwalk (turf)
+    path: /turf/simulated/floor/catwalk
+    iconState: 
+    phase: 1
+    kind: 13
+    target: {fileID: 11400000, guid: 6c10ca1defeea6c43b772fa4d8145087, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Replaces the plenum, like the object catwalk. Also black, white and grey.
+  - original: Shuttle floor
+    path: /turf/simulated/floor/indestructible/titanium
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: ce581c68478019e4582babf1d40e07c5, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D-Art has ShuttleFloor, not imported yet. Also /blue.
+  - original: Shuttle floor, blue
+    path: /turf/simulated/floor/mineral/titanium
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: ce581c68478019e4582babf1d40e07c5, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D-Art has ShuttleFloor, not imported yet.
+  - original: Indestructible floor
+    path: /turf/simulated/floor/indestructible/airless
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 559b9e571a84e004898a7a52457d0f36, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Glass floor
+    path: /turf/simulated/floor/transparent/glass
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 559b9e571a84e004898a7a52457d0f36, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No glass floor yet.
+  - original: No-slip floor
+    path: /turf/simulated/floor/noslip
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: e77f505eb5c5d0d4bb1e03eac74b110e, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Mech bay recharge floor
+    path: /turf/simulated/floor/mech_bay_recharge_floor
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: 559b9e571a84e004898a7a52457d0f36, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Light floor
+    path: /turf/simulated/floor/light
+    iconState: 
+    phase: 1
+    kind: 1
+    target: {fileID: 11400000, guid: ce581c68478019e4582babf1d40e07c5, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D-Art has LightFloor, not imported yet.
+  - original: Wall
+    path: /turf/simulated/wall
+    iconState: 
+    phase: 1
+    kind: 2
+    target: {fileID: 11400000, guid: cbcdcb93fc5560c45b526a22f019a10c, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Reinforced wall
+    path: /turf/simulated/wall/r_wall
+    iconState: 
+    phase: 1
+    kind: 2
+    target: {fileID: 11400000, guid: f6854b38cab11c54f84046f5d5ab1787, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Shuttle wall
+    path: /turf/simulated/wall/mineral/titanium
+    iconState: 
+    phase: 1
+    kind: 2
+    target: {fileID: 11400000, guid: f6854b38cab11c54f84046f5d5ab1787, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: SS3D-Art has ShuttleWalls, not imported yet.
+  - original: Indestructible wall
+    path: /turf/simulated/wall/indestructible
+    iconState: 
+    phase: 1
+    kind: 2
+    target: {fileID: 11400000, guid: f6854b38cab11c54f84046f5d5ab1787, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: Titanium shuttle walls and the riveted wall.
+  - original: Shuttle window
+    path: /turf/simulated/wall/indestructible/fakeglass
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: fd2c7e236fe282e4a870698a265d6994, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: False wall
+    path: /obj/structure/falsewall
+    iconState: 
+    phase: 1
+    kind: 2
+    target: {fileID: 11400000, guid: cbcdcb93fc5560c45b526a22f019a10c, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No false wall yet.
+  - original: Girder
+    path: /obj/structure/girder
+    iconState: 
+    phase: 1
+    kind: 2
+    target: {fileID: 11400000, guid: 88eff1b17847b94469de924f4bb3e2cf, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Lattice
+    path: /obj/structure/lattice
+    iconState: 
+    phase: 1
+    kind: 13
+    target: {fileID: 11400000, guid: 94161b87c279ea149bdbff4d479d464d, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Replaces the plenum.
+  - original: Catwalk
+    path: /obj/structure/lattice/catwalk
+    iconState: 
+    phase: 1
+    kind: 13
+    target: {fileID: 11400000, guid: 6c10ca1defeea6c43b772fa4d8145087, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Replaces the plenum.
+  - original: Grilled reinforced window
+    path: /obj/effect/spawner/window/reinforced/grilled
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 11400000, guid: 1f09347272f15fc41bb70e8a1a9b6696, type: 2}
+    status: 0
+    note: The glass panel on its grille.
+  - original: Grilled polarized window
+    path: /obj/effect/spawner/window/reinforced/polarized/grilled
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 11400000, guid: 1f09347272f15fc41bb70e8a1a9b6696, type: 2}
+    status: 1
+    note: No polarized glass yet.
+  - original: Grilled plasma window
+    path: /obj/effect/spawner/window/reinforced/plasma/grilled
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 11400000, guid: 1f09347272f15fc41bb70e8a1a9b6696, type: 2}
+    status: 1
+    note: No plasma glass yet.
+  - original: Grilled tinted window
+    path: /obj/effect/spawner/window/reinforced/tinted/grilled
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 11400000, guid: 1f09347272f15fc41bb70e8a1a9b6696, type: 2}
+    status: 1
+    note: No tinted glass yet.
+  - original: Reinforced window
+    path: /obj/effect/spawner/window/reinforced
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: The glass panel without a grille, so it joins its grilled neighbours without
+      posts.
+  - original: Polarized window
+    path: /obj/effect/spawner/window/reinforced/polarized
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No polarized glass yet.
+  - original: Tinted window
+    path: /obj/effect/spawner/window/reinforced/tinted
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No tinted glass yet.
+  - original: Plasma window
+    path: /obj/effect/spawner/window/reinforced/plasma
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No plasma glass yet.
+  - original: Window
+    path: /obj/effect/spawner/window
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 11400000, guid: 8b451576b420fcb43b5a864c4b3f1542, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: Plain glass and the shuttle window.
+  - original: Thin window
+    path: /obj/structure/window
+    iconState: 
+    phase: 1
+    kind: 3
+    target: {fileID: 0}
+    extra: {fileID: 0}
+    status: 1
+    note: 'One-sided window on a tile edge: no SS3D asset yet (check SS3D-Art''s
+      GlassPane).'
+  - original: Grille
+    path: /obj/structure/grille
+    iconState: 
+    phase: 1
+    kind: 16
+    target: {fileID: 11400000, guid: 1f09347272f15fc41bb70e8a1a9b6696, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Broken grille
+    path: /obj/structure/grille/broken
+    iconState: 
+    phase: 1
+    kind: 16
+    target: {fileID: 11400000, guid: 1f09347272f15fc41bb70e8a1a9b6696, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No broken grille yet.
+  - original: Random grille (often)
+    path: /obj/effect/spawner/random/barrier/grille_often
+    iconState: 
+    phase: 1
+    kind: 16
+    target: {fileID: 11400000, guid: 1f09347272f15fc41bb70e8a1a9b6696, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: Random in SS13; always placed here.
+  - original: Random grille (maybe)
+    path: /obj/effect/spawner/random/barrier/grille_maybe
+    iconState: 
+    phase: 1
+    kind: 16
+    target: {fileID: 0}
+    extra: {fileID: 0}
+    status: 0
+    note: Random in SS13; left out on purpose.
+  - original: Table
+    path: /obj/structure/table
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: eeb32a48036dad343a3d4c58e9d7b06d, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Reinforced table
+    path: /obj/structure/table/reinforced
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: eeb32a48036dad343a3d4c58e9d7b06d, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No reinforced table yet.
+  - original: Flipped table
+    path: /obj/structure/table/flipped
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: eeb32a48036dad343a3d4c58e9d7b06d, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: No flipped table yet.
+  - original: Tray table
+    path: /obj/structure/table/tray
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: eeb32a48036dad343a3d4c58e9d7b06d, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Wood table
+    path: /obj/structure/table/wood
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: 41438d95d36788d4baaef396acec6505, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Poker table
+    path: /obj/structure/table/wood/poker
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: 7cc744694d1a6d343adc1f3bdc579093, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Holodeck wood table
+    path: /obj/structure/table/holotable/wood
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: 41438d95d36788d4baaef396acec6505, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Glass table
+    path: /obj/structure/table/glass
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: d150d75f72bec384e8cfe5a96edc1d95, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: Also /reinforced.
+  - original: Table frame
+    path: /obj/structure/table_frame
+    iconState: 
+    phase: 1
+    kind: 14
+    target: {fileID: 11400000, guid: 36d563ee60f68884996f24eba745dd93, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Firedoor
+    path: /obj/machinery/door/firedoor
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 36c02c39e069ce37b841874ac84da06b, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Maintenance
+    path: /obj/machinery/door/airlock/maintenance
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: b0ab7e700c53c29218e17dda149f8f60, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Glass
+    path: /obj/machinery/door/airlock/external/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 910018927b8eb91aeadde1ee9b0f2813, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Glass
+    path: /obj/machinery/door/airlock/public/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 2cbefc8aef283c0ca8aafdc82c2d985a, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Glass
+    path: /obj/machinery/door/airlock/security/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: d0a787763a649058aa20d54b53226715, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Glass
+    path: /obj/machinery/door/airlock/command/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: ab8e257cf54d95bf8b04f53414af9212, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Airlock
+    path: /obj/machinery/door/airlock
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: b51966558b6f8405482139b2dfe4041d, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Glass
+    path: /obj/machinery/door/airlock/engineering/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: e92b010ff37fc01a79726133236d1a2c, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Glass
+    path: /obj/machinery/door/airlock/medical/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 46e1a87f58573fa94ac87a902a68b74e, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Engineering
+    path: /obj/machinery/door/airlock/engineering
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 50be2d75b551f7524af40be0fabcd2c7, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Research
+    path: /obj/machinery/door/airlock/research
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 463f71298e07ca89db34cedf9e327dc3, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Atmos
+    path: /obj/machinery/door/airlock/atmos
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 83bd1ee8f1102c2b48cf973dea815788, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Command
+    path: /obj/machinery/door/airlock/command
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: d59d7f991d8e2417d8b1127cdbb2cb32, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Cable
+    path: /obj/structure/cable
+    iconState: 
+    phase: 3
+    kind: 5
+    target: {fileID: 11400000, guid: 9e80c7f7272f777459db0f3a4fa3c6da, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Segment
+    path: /obj/structure/disposalpipe/segment
+    iconState: 
+    phase: 5
+    kind: 7
+    target: {fileID: 11400000, guid: 128c5f77ba913a64486f902f6935a130, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Trunk
+    path: /obj/structure/disposalpipe/trunk
+    iconState: 
+    phase: 5
+    kind: 7
+    target: {fileID: 11400000, guid: 128c5f77ba913a64486f902f6935a130, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Disposal
+    path: /obj/machinery/disposal
+    iconState: 
+    phase: 5
+    kind: 8
+    target: {fileID: 11400000, guid: a609d3e5230882340b46654354657206, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Machinery
+    path: /obj/machinery/atmospherics/pipe
+    iconState: 
+    phase: 4
+    kind: 6
+    target: {fileID: 11400000, guid: a220a24bc29e4944c8b86d461e46f334, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Light fixture
+    path: /obj/machinery/light
+    iconState: 
+    phase: 6
+    kind: 12
+    target: {fileID: 11400000, guid: 21fbe99d26cd43c4686402a1980e569c, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Light fixture
+    path: /obj/machinery/light/small
+    iconState: 
+    phase: 6
+    kind: 12
+    target: {fileID: 11400000, guid: 0fdde23730fb75149b03caec40b46122, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Air vent
+    path: /obj/machinery/atmospherics/unary/vent_pump
+    iconState: 
+    phase: 4
+    kind: 9
+    target: {fileID: 11400000, guid: 8057adaf3a018794ab47e3b16d77e3cc, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Air scrubber
+    path: /obj/machinery/atmospherics/unary/vent_scrubber
+    iconState: 
+    phase: 4
+    kind: 10
+    target: {fileID: 11400000, guid: 7b07659cdccef144e99b987e66bc6450, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Solar panel
+    path: /obj/machinery/power/solar
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 7c90cc78ff9d2fb429259dbb2d0c064f, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Fire alarm
+    path: /obj/machinery/firealarm
+    iconState: 
+    phase: 6
+    kind: 12
+    target: {fileID: 11400000, guid: a5a31dc37498d2449983b25257027c2b, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Air alarm
+    path: /obj/machinery/alarm
+    iconState: 
+    phase: 6
+    kind: 12
+    target: {fileID: 11400000, guid: 8dceea6bc06528848af65a5b48fb7a7b, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Closet
+    path: /obj/structure/closet
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: 3a055de2440f27b40bbaef1cb0e96900, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Light switch
+    path: /obj/machinery/light_switch
+    iconState: 
+    phase: 6
+    kind: 12
+    target: {fileID: 11400000, guid: 60375b1789a959d4d9c7487fb2f8d11c, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Area power controller
+    path: /obj/machinery/power/apc
+    iconState: 
+    phase: 6
+    kind: 11
+    target: {fileID: 11400000, guid: 99c19ee319960474eadd3099a306ebed, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Secure locker
+    path: /obj/structure/closet/secure_closet
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: f1f2309e5e725d340b42b4eb26f51724, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Disposal pipe
+    path: /obj/structure/disposalpipe
+    iconState: 
+    phase: 5
+    kind: 7
+    target: {fileID: 11400000, guid: 128c5f77ba913a64486f902f6935a130, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Chair
+    path: /obj/structure/chair/office
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: bd56dd7f85d666c44824ae510024e39d, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Gas flow meter
+    path: /obj/machinery/atmospherics/meter
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 302bc75aabfefc0bda44aa6321265ff2, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Gas pump
+    path: /obj/machinery/atmospherics/binary/pump
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 195afed203aa499694b58bc9254bee0c, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Extinguisher cabinet
+    path: /obj/structure/extinguisher_cabinet
+    iconState: 
+    phase: 6
+    kind: 12
+    target: {fileID: 11400000, guid: d89d343c35f682358b9325065fb0fb33, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Sink
+    path: /obj/structure/sink
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: afbcf4b485ffcb5408aea43366ee0993, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Water tank
+    path: /obj/structure/reagent_dispensers/watertank
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: 081cd76b82c67744fab3e1d559f222eb, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Fuel tank
+    path: /obj/structure/reagent_dispensers/fueltank
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: 1031a1db4e38b664d92c79a8b484a3ca, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: 'Canister \[Air\]'
+    path: /obj/machinery/atmospherics/portable/canister/air
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: f7e907f06f2ca7673a47f4c3e7b0e14b, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Bed
+    path: /obj/structure/bed
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: fda9ee716718cbc4eb54f10230acfb31, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Manual valve
+    path: /obj/machinery/atmospherics/binary/valve
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: d2e82a8e50425b1499ecc33862de5aee, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Mirror
+    path: /obj/structure/mirror
+    iconState: 
+    phase: 6
+    kind: 12
+    target: {fileID: 11400000, guid: 50e8fdc6e8618bf4a9e8b6eb2ce6ef63, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Air injector
+    path: /obj/machinery/atmospherics/unary/outlet_injector
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 63af601d13c7d1929b80ff2dcb0edc32, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Solar's Best Hot Drinks
+    path: /obj/machinery/economy/vending/coffee
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: b9859be73126b4345a5ecef0b4a120ca, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Cell charger
+    path: /obj/machinery/cell_charger
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: f0c5bcef46897714e8054f2d69ec3011, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: 'Canister: \[O2\]'
+    path: /obj/machinery/atmospherics/portable/canister/oxygen
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 4b7b0a09d1591eafd8ac4fd58e7196c6, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Disposal outlet
+    path: /obj/structure/disposaloutlet
+    iconState: 
+    phase: 5
+    kind: 8
+    target: {fileID: 11400000, guid: a6e2eace9717d944a8df5c8fe58b8dee, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Digital valve
+    path: /obj/machinery/atmospherics/binary/valve/digital
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 835060306135e0ea78f760caac260a72, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Pressure Tank (Air)
+    path: /obj/machinery/atmospherics/unary/tank/air
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 33e81ded00d3797f5b2c598b65d4d89a, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Robust Softdrinks
+    path: /obj/machinery/economy/vending/cola
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: a6ef16831796ef343bfeb88f7da89ebf, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Machine frame
+    path: /obj/structure/machine_frame
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: a67732cc5a2040240949cee1b87fedb5, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Security officer's locker
+    path: /obj/structure/closet/secure_closet/security
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: 43c1e4fae9a658249b2733e34616eca1, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Volumetric gas pump
+    path: /obj/machinery/atmospherics/binary/volume_pump/on
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: bbb6adef0ffb8df278b4093beb0eacb0, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Airlock
+    path: /obj/machinery/door/airlock/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 8075a7e44f83af98688649a82e02be06, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: 'Canister \[Toxin (Plasma)\]'
+    path: /obj/machinery/atmospherics/portable/canister/toxins
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 1ebeb5be7e6d53824baf109090eeb6fc, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Airlock
+    path: /obj/machinery/door/airlock/research/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 6711a0f9c75dfd8f7b9d7ee3554b08ec, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Airlock
+    path: /obj/machinery/door/airlock/security
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 3af6cacd26a3bfb45b0561c4ec26262d, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: 'Canister: \[N2\]'
+    path: /obj/machinery/atmospherics/portable/canister/nitrogen
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: af0c8f9533b9c275bb08adb1f9700fcd, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Gas filter
+    path: /obj/machinery/atmospherics/trinary/filter
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 6d62917266d9259cfbfedc6fed0f2fad, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Airlock
+    path: /obj/machinery/door/airlock/medical
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: e602aaccf9b8269dbb267de0be0da7af, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Slot machine
+    path: /obj/machinery/economy/slot_machine
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 77a1c7c2780584e49b8d40b1577f2c70, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Power storage unit
+    path: /obj/machinery/power/smes
+    iconState: 
+    phase: 8
+    kind: 15
+    target: {fileID: 11400000, guid: 380e8af16d6d0974399e8c6f673a1c40, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Canister
+    path: /obj/machinery/atmospherics/portable/canister
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 1780ed58bea14af8888d78ab67fbebe5, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Microwave
+    path: /obj/machinery/kitchen_machine/microwave
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 41ceece0e6e79e7449aa0a073775a8f8, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Liquid cooler
+    path: /obj/structure/reagent_dispensers/water_cooler
+    iconState: 
+    phase: 7
+    kind: 17
+    target: {fileID: 11400000, guid: 88292da513ee4db45b0660d3ac322b79, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Chem dispenser
+    path: /obj/machinery/chem_dispenser
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 0c88d79206e7b3b41bbff6375a2abed8, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: External airlock access
+    path: /obj/machinery/door/airlock/maintenance/external
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 910018927b8eb91aeadde1ee9b0f2813, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Mining airlock
+    path: /obj/machinery/door/airlock/mining
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: cecab7a5b094cef6a9950d0a0c7cd8aa, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Mining airlock
+    path: /obj/machinery/door/airlock/mining/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 121f03971713b983e8cf93407bf794fa, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Shuttle airlock
+    path: /obj/machinery/door/airlock/titanium/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 8075a7e44f83af98688649a82e02be06, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: P.A.C.M.A.N.-type Portable Generator
+    path: /obj/machinery/power/port_gen/pacman
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 6e8421b5b26050a47b7f44c4f1fd5df1, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Sleeper
+    path: /obj/machinery/sleeper
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: fda9ee716718cbc4eb54f10230acfb31, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: 'Canister \[CO2\]'
+    path: /obj/machinery/atmospherics/portable/canister/carbon_dioxide
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 5d6dce752d20fe5f0bf2aa4446d3ef1a, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Cryo cell
+    path: /obj/machinery/atmospherics/unary/cryo_cell
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 790b65d60b5f2ee4c9e26b228d7b43c1, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Supply Shuttle Console
+    path: /obj/machinery/computer/supplycomp
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 169c383b54ffd794596a7ac81ec5d92d, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Maintenance hatch
+    path: /obj/machinery/door/airlock/maintenance_hatch
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: b0ab7e700c53c29218e17dda149f8f60, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Airlock
+    path: /obj/machinery/door/airlock/virology
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: f4f5e633e67e83d9886e4ae538956513, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Solar tracker
+    path: /obj/machinery/power/tracker
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: e8b016188cb291946a846ebc51281778, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Gas mixer
+    path: /obj/machinery/atmospherics/trinary/mixer
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 1606741a752978631bf9fe25d540ebd9, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Passive vent
+    path: /obj/machinery/atmospherics/unary/passive_vent
+    iconState: 
+    phase: 4
+    kind: 9
+    target: {fileID: 11400000, guid: 8057adaf3a018794ab47e3b16d77e3cc, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Atmospherics airlock
+    path: /obj/machinery/door/airlock/atmos/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 7328d3ace4b89e659949970264dab821, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Large airlock
+    path: /obj/machinery/door/airlock/multi_tile/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: dcd8c2b28d7d92cf1aac796161ff4a1c, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: YouTool
+    path: /obj/machinery/economy/vending/tool
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 0506cbd301d7a5546942f9e67aba45ce, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: Random poster
+    path: /obj/structure/sign/poster/random
+    iconState: 
+    phase: 6
+    kind: 12
+    target: {fileID: 11400000, guid: 354f5b277e98ec241a40fc805a24f7f9, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Pressure Tank (Toxins)
+    path: /obj/machinery/atmospherics/unary/tank/toxins
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: cbe70357cc5e9eaf683376f2285d9d68, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Airlock
+    path: /obj/machinery/door/airlock/virology/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 2562bb7da96dd26c9bda1b14c6022eec, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 
+  - original: SecTech
+    path: /obj/machinery/economy/vending/security
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 877914b8365a0864ba6374b8e15689af, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Digital switching valve
+    path: /obj/machinery/atmospherics/trinary/tvalve/digital/flipped
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 835060306135e0ea78f760caac260a72, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Pressure Tank (Oxygen)
+    path: /obj/machinery/atmospherics/unary/tank/oxygen
+    iconState: 
+    phase: 4
+    kind: 17
+    target: {fileID: 11400000, guid: 9e5c988eafb9a3abbbfb5e72ed13b0b4, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Supply management console
+    path: /obj/machinery/computer/card/minor/qm
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: 169c383b54ffd794596a7ac81ec5d92d, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Maintenance access
+    path: /obj/machinery/door/airlock/maintenance/glass
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 1a6e468e16eb313c480e1f4c897fe8d8, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Large airlock
+    path: /obj/machinery/door/airlock/multi_tile
+    iconState: 
+    phase: 2
+    kind: 4
+    target: {fileID: 11400000, guid: 490bd23ed23ae8f5284df633a07d8eca, type: 2}
+    extra: {fileID: 0}
+    status: 1
+    note: 
+  - original: Gibber
+    path: /obj/machinery/gibber
+    iconState: 
+    phase: 8
+    kind: 17
+    target: {fileID: 11400000, guid: a7feb6a71b127a24aa6797777ba99ee7, type: 2}
+    extra: {fileID: 0}
+    status: 0
+    note: 

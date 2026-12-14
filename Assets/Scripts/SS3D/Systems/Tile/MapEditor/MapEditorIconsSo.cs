@@ -185,6 +185,9 @@ namespace SS3D.Systems.Tile.MapEditor
         public VectorImage ShowUi => Resolve(_eyeOff, Paths.EyeOff);
         public VectorImage RealLighting => Resolve(_lightbulb, Paths.Lightbulb);
 
+        /// <summary>The view tools' teleport button: the Assistant spawn's person, already baked for builds.</summary>
+        public VectorImage TeleportPlayer => Resolve(_spawnAssistant, Paths.SpawnAssistant);
+
         private VectorImage ResolveBaked(string path)
         {
             foreach (BakedIcon icon in _subTabIcons)

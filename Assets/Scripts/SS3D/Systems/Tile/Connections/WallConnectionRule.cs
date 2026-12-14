@@ -40,8 +40,11 @@ namespace SS3D.Systems.Tile.Connections
             if (neighbour.TryGetComponent(out DoorAdjacencyConnector _))
                 isConnected &= IsOnLeftOrRightOf(self, neighbour);
 
-            if (TryGetOnLeftOrRightDoor(self, out PlacedTileObject door)
-                && neighbour.TryGetComponent(out WallAdjacencyConnector _)
+            // The door search reads all 8 neighbours, and this runs once per neighbour: check the cheap part first.
+            // A dual-grid wall is no WallAdjacencyConnector, so on a dual-grid map the search never runs (it made
+            // each wall's occupancy query 64 lookups, ~47 µs against a floor's 2.6).
+            if (neighbour.TryGetComponent(out WallAdjacencyConnector _)
+                && TryGetOnLeftOrRightDoor(self, out PlacedTileObject door)
                 && (neighbour.IsInFront(door) || neighbour.IsBehind(door)))
             {
                 isConnected = false;

@@ -28,6 +28,11 @@ mono_crash.*
 
 # Map editor round-end autosaves of unsaved edits (MapEditorStopFlow.AutosaveSuffix); save over the real template instead
 /[Bb]uilds/Game/[Dd]ata/[Ss]tation[Tt]emplates/*-autosave.json
+# BoxStation conversion in progress (Documents/plans/boxstation-conversion.plan.md): stays local until the conversion is done
+/[Bb]uilds/Game/[Dd]ata/[Ss]tation[Tt]emplates/boxstation*.json
+# SS13 Map Converter's saved maps (Ss13MapConversionSo): paths to SS13 sources on this machine
+/Assets/Content/Systems/Tile/MapImport/Local/
+/Assets/Content/Systems/Tile/MapImport/Local.meta
 
 # Runtime server persistence (generated on boot / save; not source data)
 /[Bb]uilds/Game/[Dd]ata/[Ss]erver[Mm]eta/

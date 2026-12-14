@@ -99,7 +99,7 @@ namespace SS3D.Systems.Tile.MapImport
             }
 
             Flush(ref current, config);
-            config.Prefixes.Sort((a, b) => b.Match.Length.CompareTo(a.Match.Length));
+            config.SortPrefixes();
             return config;
         }
 

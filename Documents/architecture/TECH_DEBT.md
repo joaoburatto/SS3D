@@ -1051,7 +1051,7 @@ Session FSM, Empty offline, world-readiness graph, `PrepareRound` gate, `Systems
 ### 1.23 World-simulation suspension — 2026-11-10
 
 `Core/WorldSimSuspension` is one ref-counted, disposable scope. Map load (`TileSubSystem`), station template
-restore (`PersistenceSubSystem`) and DMM import (`MapImportApplier`) each take one; atmos and electricity check
+restore (`PersistenceSubSystem`) and DMM import (`MapImportApplier`, removed 2026-12-14 for a converter that writes a template) each take one; atmos and electricity check
 `IsSuspended` every tick, and electricity rebuilds its graph once the last scope closes. A load inside another
 load no longer resumes the sims early. Opening the Map Editor takes no scope (plan Decision 10), so a host's editor
 no longer pauses atmos and power for everyone; `DisposalSubSystem.CapsulesPaused` went with it.

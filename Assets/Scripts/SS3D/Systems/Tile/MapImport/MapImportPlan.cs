@@ -1,5 +1,6 @@
 using SS3D.Data.Persistence;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SS3D.Systems.Tile.MapImport
 {
@@ -67,16 +68,41 @@ namespace SS3D.Systems.Tile.MapImport
 
         public int LightPlacements { get; set; }
 
+        /// <summary>Furniture and machines placed on their own layers (<see cref="MapImportKind.Object"/>).</summary>
+        public int ObjectPlacements { get; set; }
+
         public int LatticePlacements { get; set; }
 
         public int TablePlacements { get; set; }
 
         public int SmesPlacements { get; set; }
 
+        public int GrillePlacements { get; set; }
+
         public int SkippedCells { get; set; }
 
         public Dictionary<string, int> UnmappedCounts { get; set; } =
             new Dictionary<string, int>();
+
+        /// <summary>The type table was a conversion table, so its entries' phases and statuses mean something.</summary>
+        public bool FromConversionTable { get; set; }
+
+        /// <summary>Tags the import puts on the map (<see cref="TileMap.Tags"/>), from the conversion table.</summary>
+        public List<string> MapTags { get; } = new List<string>();
+
+        /// <summary>Every entry of the type table, in match order, for the report (unmatched ones included).</summary>
+        public List<Ss13TypeMapEntry> Entries { get; } = new List<Ss13TypeMapEntry>();
+
+        /// <summary>How many atoms in the imported cells each entry matched.</summary>
+        public Dictionary<Ss13TypeMapEntry, int> EntryCounts { get; } = new Dictionary<Ss13TypeMapEntry, int>();
+
+        /// <summary>Atoms matched by Placeholder entries of the phases being imported: what is still temporary.</summary>
+        public int PlaceholderMatches => EntryCounts
+            .Where(p => !p.Key.Later && p.Key.Status == ConversionStatus.Placeholder)
+            .Sum(p => p.Value);
+
+        /// <summary>Atoms matched by entries whose phase isn't being imported.</summary>
+        public int LaterMatches => EntryCounts.Where(p => p.Key.Later).Sum(p => p.Value);
     }
 
     public readonly struct MapImportBBox

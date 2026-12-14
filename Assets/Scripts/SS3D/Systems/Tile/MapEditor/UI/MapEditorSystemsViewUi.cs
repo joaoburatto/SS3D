@@ -63,7 +63,7 @@ namespace SS3D.Systems.Tile.MapEditor.UI
             foreach ((SystemsViewKind view, MapEditorSubcategory icon, string title) in SystemsViewLegend.Views)
                 AddSystemsViewButton(strip, view, icon, title);
             strip.Add(MapEditorRealLightingButton.Wire(CreateIconButton(_icons?.RealLighting, null, null)));
-            region.Add(strip);
+            MapEditorTeleportButton.AddAfter(region, strip, CreateToolbarStrip(), CreateIconButton(_icons?.TeleportPlayer, null, null));
         }
 
         private void AddSystemsViewButton(VisualElement toolbar, SystemsViewKind view, MapEditorSubcategory iconOf, string hint)

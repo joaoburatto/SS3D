@@ -583,7 +583,7 @@ namespace SS3D.Systems.Tile.MapEditor
             if (_tileSystem?.CurrentMap == null)
                 return;
 
-            _tileSystem.CurrentMap.RefreshAllHostVisibility();
+            TileMapLoadFinish.RefreshHostVisibilityOverFrames(_tileSystem.CurrentMap);
         }
 
         /// <summary>

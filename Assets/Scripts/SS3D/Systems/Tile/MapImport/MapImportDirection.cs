@@ -112,17 +112,27 @@ namespace SS3D.Systems.Tile.MapImport
         }
 
         /// <summary>
-        /// When airlocks omit dir, infer facing from walls along the cardinal axes.
-        /// Skips neighbouring doors so middle tiles in a 3–5 door airlock run still see the
-        /// walls at the ends of the run (e.g. <c>###AAA###</c> → South; vertical stacks → East).
+        /// A door's facing from the walls along the cardinal axes: walls north and south face it East, walls east and
+        /// west face it South (<see cref="Connections.DoorAdjacencyConnector"/> caps the sides next to its facing).
+        /// Skips neighbouring doors so middle tiles in a 3–5 door airlock run still see the walls at the ends of the run
+        /// (e.g. <c>###AAA###</c> → South; vertical stacks → East).
         /// </summary>
         public static Direction InferDoorDirection(
             int sourceX,
             int sourceY,
-            System.Collections.Generic.IReadOnlyDictionary<(int X, int Y), MapImportKind> structuralKinds)
+            System.Collections.Generic.IReadOnlyDictionary<(int X, int Y), MapImportKind> structuralKinds) =>
+            TryInferDoorDirection(sourceX, sourceY, structuralKinds, out Direction direction) ? direction : ByondDefault;
+
+        /// <returns>False when the walls don't say: none along either axis, or both with no door run to pick one.</returns>
+        public static bool TryInferDoorDirection(
+            int sourceX,
+            int sourceY,
+            System.Collections.Generic.IReadOnlyDictionary<(int X, int Y), MapImportKind> structuralKinds,
+            out Direction direction)
         {
+            direction = ByondDefault;
             if (structuralKinds == null)
-                return ByondDefault;
+                return false;
 
             const int maxScan = 8;
             bool nsWalls = FindWallAlongAxis(sourceX, sourceY, 0, 1, maxScan, structuralKinds)
@@ -130,25 +140,25 @@ namespace SS3D.Systems.Tile.MapImport
             bool ewWalls = FindWallAlongAxis(sourceX, sourceY, 1, 0, maxScan, structuralKinds)
                           || FindWallAlongAxis(sourceX, sourceY, -1, 0, maxScan, structuralKinds);
 
-            if (nsWalls && !ewWalls)
-                return Direction.East;
-            if (ewWalls && !nsWalls)
-                return Direction.South;
-
-            if (nsWalls && ewWalls)
+            if (nsWalls != ewWalls)
             {
-                // Ambiguous pocket: prefer the axis of an adjacent door run.
-                bool doorRunEW = IsDoor(sourceX + 1, sourceY, structuralKinds)
-                                 || IsDoor(sourceX - 1, sourceY, structuralKinds);
-                bool doorRunNS = IsDoor(sourceX, sourceY + 1, structuralKinds)
-                                 || IsDoor(sourceX, sourceY - 1, structuralKinds);
-                if (doorRunEW && !doorRunNS)
-                    return Direction.South;
-                if (doorRunNS && !doorRunEW)
-                    return Direction.East;
+                direction = nsWalls ? Direction.East : Direction.South;
+                return true;
             }
 
-            return ByondDefault;
+            if (!nsWalls)
+                return false;
+
+            // Ambiguous pocket: prefer the axis of an adjacent door run.
+            bool doorRunEW = IsDoor(sourceX + 1, sourceY, structuralKinds)
+                             || IsDoor(sourceX - 1, sourceY, structuralKinds);
+            bool doorRunNS = IsDoor(sourceX, sourceY + 1, structuralKinds)
+                             || IsDoor(sourceX, sourceY - 1, structuralKinds);
+            if (doorRunEW == doorRunNS)
+                return false;
+
+            direction = doorRunEW ? Direction.South : Direction.East;
+            return true;
         }
 
         private static bool IsDoor(

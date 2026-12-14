@@ -175,6 +175,7 @@ Destroyed walls automatically produce wind, because wind is the air speed the ed
 - **`GasPipeNetworkId` must implement `IEquatable<>`:** Dictionary lookup without it boxes the key every `TryGetNetwork` (~18 B × ports/tick under `SS3D.Atmos.Sim`). Same class of bug as `TileCoord`. Hit 2026-07-29.
 - **Scrubber filter iteration must not `yield return`:** `GetActiveFilteredGases()` allocated an iterator state machine per scrubber per atmos tick. Unroll filter flags instead. Hit 2026-07-29.
 - **Equal-pressure breath pockets:** a 1:1 O₂→CO₂ swap does not change total pressure, so pressure-only sharing never diluted the tile. `ShareGasJob` must run equal-P partial-pressure diffusion (`DiffusionSpeed`); composition gradients keep cells awake until the room mixes, then sleep again. Vacuum edges stay pressure-vent only.
+- **Atmos start-up was quadratic in the map's size:** `AtmosSimulation.CreateChunk` searched `_coordToIndex` for the tile of every cell it linked, so seeding BoxStation's 119 chunks took 12 s in one frame right after the load. `CreateChunk` now links a new chunk's cells from their coordinates. Guarded by `AtmosNeighbourTests.EveryLink_NamesTheAdjacentCell_WhicheverOrderChunksLoad`. Hit 2026-12-14.
 
 ## Tests
 

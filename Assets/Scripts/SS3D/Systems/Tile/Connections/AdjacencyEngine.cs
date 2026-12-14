@@ -69,6 +69,22 @@ namespace SS3D.Systems.Tile.Connections
             }
         }
 
+        /// <summary>Works the queue until <paramref name="pacer"/> asks for a frame; false once it is empty.</summary>
+        public bool ProcessQueue(BulkLoadPacer pacer)
+        {
+            while (_queue.Count > 0)
+            {
+                PlacedTileObject tile = _queue.Dequeue();
+                _enqueued.Remove(tile);
+                if (tile != null)
+                    UpdateTile(tile);
+                if (pacer.Placed())
+                    return _queue.Count > 0;
+            }
+
+            return false;
+        }
+
         public void ProcessQueue()
         {
             while (_queue.Count > 0)

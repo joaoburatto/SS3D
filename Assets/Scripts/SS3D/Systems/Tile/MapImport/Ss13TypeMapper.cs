@@ -1,40 +1,81 @@
 using System;
 using System.Collections.Generic;
+using SS3D.Systems.Tile.MapImport.Dmm;
 
 namespace SS3D.Systems.Tile.MapImport
 {
     public readonly struct Ss13TypeMatch
     {
+        /// <summary>How it is placed; <see cref="MapImportKind.Skip"/> when it places nothing.</summary>
         public MapImportKind Kind { get; }
 
         public string SoName { get; }
 
         public string MatchedPrefix { get; }
 
-        public Ss13TypeMatch(MapImportKind kind, string soName, string matchedPrefix)
+        /// <summary>The table entry it matched; null for a built-in fallback.</summary>
+        public Ss13TypeMapEntry Entry { get; }
+
+        /// <summary>Its phase isn't being imported: known, but placed by a later run.</summary>
+        public bool Later => Entry != null && Entry.Later;
+
+        /// <summary>The asset placed with it on the furniture base, or empty.</summary>
+        public string ExtraSo => Entry == null ? string.Empty : Entry.ExtraSo;
+
+        public Ss13TypeMatch(MapImportKind kind, string soName, string matchedPrefix, Ss13TypeMapEntry entry = null)
         {
             Kind = kind;
             SoName = soName;
             MatchedPrefix = matchedPrefix;
+            Entry = entry;
         }
     }
 
     /// <summary>
-    /// Longest-prefix matcher over SS13 type paths. Unmapped paths are counted for gap reports.
+    /// Longest-prefix matcher over SS13 type paths, whole path segments only (<c>/obj/structure/table</c> doesn't take
+    /// <c>/obj/structure/table_frame</c>). Unmapped paths, and how often each entry matched, are counted for the report.
     /// </summary>
     public sealed class Ss13TypeMapper
     {
+        private const string IconStateVar = "icon_state";
+
         private readonly Ss13TypeMapConfig _config;
         private readonly Dictionary<string, int> _unmapped = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<Ss13TypeMapEntry, int> _matched = new Dictionary<Ss13TypeMapEntry, int>();
 
         public Ss13TypeMapper(Ss13TypeMapConfig config)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
         }
 
+        public Ss13TypeMapConfig Config => _config;
+
         public IReadOnlyDictionary<string, int> UnmappedCounts => _unmapped;
 
-        public bool TryMatch(string path, out Ss13TypeMatch match, bool recordUnmapped = true)
+        /// <summary>How many atoms each entry matched, counted when the match was recorded.</summary>
+        public IReadOnlyDictionary<Ss13TypeMapEntry, int> MatchedCounts => _matched;
+
+        /// <summary>Matches an atom by its path and, for entries that name one, its <c>icon_state</c>.</summary>
+        public bool TryMatch(DmmAtom atom, out Ss13TypeMatch match, bool recordUnmapped = true)
+        {
+            if (atom == null)
+            {
+                match = default;
+                return false;
+            }
+
+            atom.Vars.TryGetValue(IconStateVar, out string iconState);
+            return TryMatchPath(atom.Path, iconState, out match, recordUnmapped);
+        }
+
+        public bool TryMatch(string path, out Ss13TypeMatch match, bool recordUnmapped = true) =>
+            TryMatchPath(path, null, out match, recordUnmapped);
+
+        /// <summary>Matches a path with the <c>icon_state</c> its atom sets (empty or null for none).</summary>
+        public bool TryMatch(string path, string iconState, out Ss13TypeMatch match, bool recordUnmapped = true) =>
+            TryMatchPath(path, string.IsNullOrEmpty(iconState) ? null : iconState, out match, recordUnmapped);
+
+        private bool TryMatchPath(string path, string iconState, out Ss13TypeMatch match, bool record)
         {
             match = default;
             if (string.IsNullOrEmpty(path))
@@ -44,21 +85,39 @@ namespace SS3D.Systems.Tile.MapImport
                 return false;
 
             // Floor lights are not wall mounts — leave for a later mapping pass.
-            if (path.StartsWith("/obj/machinery/light/floor", StringComparison.Ordinal))
+            if (_config.HeuristicFallbacks &&
+                path.StartsWith("/obj/machinery/light/floor", StringComparison.Ordinal))
             {
-                if (recordUnmapped)
+                if (record)
                     RecordUnmapped(path);
                 return false;
             }
 
             foreach (Ss13TypeMapEntry entry in _config.Prefixes)
             {
-                if (path.StartsWith(entry.Match, StringComparison.Ordinal))
+                if (!entry.MatchesPath(path))
+                    continue;
+                if (!string.IsNullOrEmpty(entry.IconState) &&
+                    !string.Equals(entry.IconState, iconState, StringComparison.Ordinal))
+                    continue;
+
+                MapImportKind kind = entry.Later ? MapImportKind.Skip : entry.Kind;
+                string so = string.IsNullOrEmpty(entry.So) && kind != MapImportKind.Skip ? DefaultSo(kind) : entry.So;
+                match = new Ss13TypeMatch(kind, so, entry.Match, entry);
+                if (record)
                 {
-                    string so = string.IsNullOrEmpty(entry.So) ? DefaultSo(entry.Kind) : entry.So;
-                    match = new Ss13TypeMatch(entry.Kind, so, entry.Match);
-                    return true;
+                    _matched.TryGetValue(entry, out int count);
+                    _matched[entry] = count + 1;
                 }
+
+                return true;
+            }
+
+            if (!_config.HeuristicFallbacks)
+            {
+                if (record)
+                    RecordUnmapped(path);
+                return false;
             }
 
             // Heuristic fallbacks so a thin table still yields a shell + common infrastructure.
@@ -191,12 +250,17 @@ namespace SS3D.Systems.Tile.MapImport
                 return true;
             }
 
-            if (recordUnmapped)
+            if (record)
                 RecordUnmapped(path);
             return false;
         }
 
-        public void ResetUnmapped() => _unmapped.Clear();
+        /// <summary>Clears the unmapped and matched counts.</summary>
+        public void ResetUnmapped()
+        {
+            _unmapped.Clear();
+            _matched.Clear();
+        }
 
         private void RecordUnmapped(string path)
         {
@@ -213,7 +277,8 @@ namespace SS3D.Systems.Tile.MapImport
             _ => string.Empty,
         };
 
-        private static bool IsAlwaysIgnored(string path)
+        /// <summary>Paths no import converts: areas, and /tg/'s space and template turfs.</summary>
+        public static bool IsAlwaysIgnored(string path)
         {
             return path.StartsWith("/area/", StringComparison.Ordinal) ||
                    path.StartsWith("/turf/open/space", StringComparison.Ordinal) ||

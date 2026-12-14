@@ -986,8 +986,8 @@ namespace SS3D.Systems.Tile
         }
 
         /// <summary>
-        /// Time-sliced station template restore. Yield every
-        /// <see cref="BulkLoadYieldEveryPlacements"/> so FishNet heartbeats keep ticking on MetaStation.
+        /// Time-sliced station template restore. <see cref="BulkLoadPacer"/> ends each frame after a placement count or a
+        /// time budget, so FishNet heartbeats keep ticking and frames stay short on MetaStation.
         /// Pair with <see cref="BeginBulkMutation"/> and deferred area/disposal rebuilds.
         /// </summary>
         public IEnumerator LoadRoutine(
@@ -1017,7 +1017,7 @@ namespace SS3D.Systems.Tile
             SubSystems.TryGet(out TileSubSystem tileSystem);
 
             SavedTileChunk[] savedChunks = saveObject.savedChunkList ?? Array.Empty<SavedTileChunk>();
-            int sinceYield = 0;
+            BulkLoadPacer pacer = new();
             int chunkIndex = 0;
             int placedTiles = 0;
             int placedItems = 0;
@@ -1089,13 +1089,8 @@ namespace SS3D.Systems.Tile
                         toBePlaced == so ? savedObject.setup : null, CountSkipped, toBePlaced == so ? savedObject.yaw : 0f,
                         out GameObject placedObject);
                     placedTiles++;
-                    sinceYield++;
-
-                    if (yieldFrames && sinceYield >= BulkLoadYieldEveryPlacements)
-                    {
-                        sinceYield = 0;
+                    if (pacer.Placed() && yieldFrames)
                         yield return null;
-                    }
                 }
             }
 
@@ -1132,12 +1127,8 @@ namespace SS3D.Systems.Tile
 
                 PlaceItemObject(savedItem.worldPosition, savedItem.rotation, toBePlaced, null, savedItem.setup, CountSkipped);
                 placedItems++;
-                sinceYield++;
-                if (yieldFrames && sinceYield >= BulkLoadYieldEveryPlacements)
-                {
-                    sinceYield = 0;
+                if (pacer.Placed() && yieldFrames)
                     yield return null;
-                }
             }
 
             long placeMs = loadTimer.ElapsedMilliseconds;
@@ -1150,14 +1141,17 @@ namespace SS3D.Systems.Tile
             if (yieldFrames)
                 yield return null;
             long adjacencyStartMs = loadTimer.ElapsedMilliseconds;
-            RefreshAllAdjacencies();
+            BulkLoadPacer finishPacer = new(int.MaxValue);
+            foreach (object step in TileMapLoadFinish.Adjacencies(this, finishPacer, yieldFrames))
+                yield return step;
             long adjacencyMs = loadTimer.ElapsedMilliseconds - adjacencyStartMs;
 
             if (yieldFrames)
                 yield return null;
             // Template load skips per-tile observer churn; re-apply AOI + underfloor occlusion now
             // that every covering turf is present.
-            RefreshAllHostVisibility();
+            foreach (object step in TileMapLoadFinish.HostVisibility(this, finishPacer, yieldFrames))
+                yield return step;
 
             // Host may have had empty Observers during the first pass (debug: all outOfAoi).
             // Rebuild then refresh so in-AOI cells take the cover-hide branch after AOI show.
@@ -1169,9 +1163,8 @@ namespace SS3D.Systems.Tile
                 if (conn != null && conn.IsValid)
                 {
                     InstanceFinder.ServerManager.Objects.RebuildObservers(conn, timedOnly: false);
-                    if (yieldFrames)
-                        yield return null;
-                    RefreshAllHostVisibility();
+                    foreach (object step in TileMapLoadFinish.HostVisibility(this, finishPacer, yieldFrames))
+                        yield return step;
                 }
             }
 
@@ -1225,7 +1218,7 @@ namespace SS3D.Systems.Tile
             }
         }
 
-        private void UpdateAdjacenciesFor(PlacedTileObject placedObject)
+        internal void UpdateAdjacenciesFor(PlacedTileObject placedObject)
         {
             if (placedObject.TryGetComponent(out IPipePortDevice device))
                 RedrawPipesBeside(device.PortLines, placedObject.transform.position);
