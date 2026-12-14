@@ -67,6 +67,7 @@ namespace SS3D.Systems.Tile.MapEditor
 
             // Spawn Points library slots (game-icons.net glyphs, tinted per spawn kind in USS).
             private const string External = "Assets/Art/Icons/External/";
+            public const string Teleport = External + "delapouite/person.svg";
             public const string SpawnTraitor = External + "delapouite/spy.svg";
             public const string SpawnMalfunctioningAI = External + "lorc/android-mask.svg";
 
@@ -107,6 +108,7 @@ namespace SS3D.Systems.Tile.MapEditor
         [SerializeField] private VectorImage _settings;
         [SerializeField] private VectorImage _search;
         [SerializeField] private VectorImage _warning;
+        [SerializeField] private VectorImage _teleport;
         [SerializeField] private VectorImage _modeUpper;
         [SerializeField] private VectorImage _modeLower;
         [SerializeField] private VectorImage _modeItems;
@@ -229,6 +231,8 @@ namespace SS3D.Systems.Tile.MapEditor
         public VectorImage Search => Resolve(_search, Paths.Search);
         /// <summary>Map Check's cell under the view tools.</summary>
         public VectorImage Warning => Resolve(_warning, Paths.Warning);
+        /// <summary>The view tools' teleport button.</summary>
+        public VectorImage Teleport => Resolve(_teleport, Paths.Teleport);
 
         /// <summary>
         /// Icon for the floating reveal button, visible only while the HUD is hidden (toggled via

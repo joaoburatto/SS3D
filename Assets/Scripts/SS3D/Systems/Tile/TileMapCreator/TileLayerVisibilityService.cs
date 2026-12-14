@@ -20,6 +20,10 @@ namespace SS3D.Systems.Tile.TileMapCreator
         private static readonly Dictionary<TileLayerCategory, bool> GroupVisibility = new();
         private static readonly Dictionary<Renderer, List<Material>> OriginalMaterials = new();
 
+        // How many renderers each group has dimmed. Showing a group with none dimmed has nothing to restore, so it
+        // skips the walk over every placed object: two such walks made opening the editor on BoxStation take 2 s.
+        private static readonly Dictionary<TileLayerCategory, int> DimmedCount = new();
+
         private static Material DimMaterial;
         private static bool _isActive;
 
@@ -71,7 +75,7 @@ namespace SS3D.Systems.Tile.TileMapCreator
             if (!TileLayerCategoryMapping.TryGetCategoryForLayer(placedObject.Layer, out TileLayerCategory category))
                 return;
 
-            ApplyToRenderers(placedObject.gameObject, IsGroupVisible(category));
+            ApplyToRenderers(placedObject.gameObject, IsGroupVisible(category), category);
         }
 
         public static void TryApplyPlacedItem(PlacedItemObject placedItem)
@@ -79,7 +83,7 @@ namespace SS3D.Systems.Tile.TileMapCreator
             if (!_isActive || placedItem == null)
                 return;
 
-            ApplyToRenderers(placedItem.gameObject, IsGroupVisible(TileLayerCategory.Items));
+            ApplyToRenderers(placedItem.gameObject, IsGroupVisible(TileLayerCategory.Items), TileLayerCategory.Items);
         }
 
         /// <summary>A renderer's own materials, whether or not it is dimmed now.</summary>
@@ -125,15 +129,19 @@ namespace SS3D.Systems.Tile.TileMapCreator
             if (category == TileLayerCategory.Areas) return; // Authoring overlay owns rendering.
             bool visible = IsGroupVisible(category);
 
-            if (TileLayerCategoryMapping.IsItemsCategory(category))
-            {
-                ApplyItems(visible);
-                return;
-            }
-
+            // Pins, not dimmed renderers, so the count below says nothing about them.
             if (TileLayerCategoryMapping.IsScriptsCategory(category))
             {
                 MapMarkerEditorView.SetScriptsLayerVisible(visible);
+                return;
+            }
+
+            if (visible && DimmedIn(category) == 0)
+                return;
+
+            if (TileLayerCategoryMapping.IsItemsCategory(category))
+            {
+                ApplyItems(visible);
                 return;
             }
 
@@ -153,7 +161,7 @@ namespace SS3D.Systems.Tile.TileMapCreator
                     if (!ContainsLayer(layers, placedObject.Layer))
                         continue;
 
-                    ApplyToRenderers(placedObject.gameObject, visible);
+                    ApplyToRenderers(placedObject.gameObject, visible, category);
                 }
             }
         }
@@ -169,7 +177,7 @@ namespace SS3D.Systems.Tile.TileMapCreator
             {
                 // A despawned item reads as null; touching .gameObject on it throws.
                 if (placedItem != null)
-                    ApplyToRenderers(placedItem.gameObject, visible);
+                    ApplyToRenderers(placedItem.gameObject, visible, TileLayerCategory.Items);
             }
 
             // Pure clients never track PlacedItems (PlacedItemObject is added server-side at runtime,
@@ -180,13 +188,15 @@ namespace SS3D.Systems.Tile.TileMapCreator
             foreach (Item item in SceneRegistry<Item>.All)
             {
                 if (!item.IsInContainer())
-                    ApplyToRenderers(item.gameObject, visible);
+                    ApplyToRenderers(item.gameObject, visible, TileLayerCategory.Items);
             }
         }
 
-        private static void ApplyToRenderers(GameObject root, bool visible)
+        private static int DimmedIn(TileLayerCategory category) => DimmedCount.TryGetValue(category, out int count) ? count : 0;
+
+        private static void ApplyToRenderers(GameObject root, bool visible, TileLayerCategory category)
         {
-            if (root == null)
+            if (root == null || (visible && DimmedIn(category) == 0))
                 return;
 
             Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
@@ -195,16 +205,18 @@ namespace SS3D.Systems.Tile.TileMapCreator
                 if (renderer == null || SS3D.Systems.Interactions.InteractionOutlineView.IsOutlineRenderer(renderer))
                     continue;
 
-                if (visible)
-                    RestoreRenderer(renderer);
-                else
-                    DimRenderer(renderer);
+                if (visible && RestoreRenderer(renderer))
+                    DimmedCount[category] = Mathf.Max(0, DimmedIn(category) - 1);
+                else if (!visible && DimRenderer(renderer))
+                    DimmedCount[category] = DimmedIn(category) + 1;
             }
         }
 
-        private static void DimRenderer(Renderer renderer)
+        /// <summary>True when it wasn't dimmed before.</summary>
+        private static bool DimRenderer(Renderer renderer)
         {
-            if (!OriginalMaterials.ContainsKey(renderer))
+            bool added = !OriginalMaterials.ContainsKey(renderer);
+            if (added)
                 OriginalMaterials[renderer] = new List<Material>(renderer.sharedMaterials);
 
             Material dimMaterial = GetDimMaterial();
@@ -213,15 +225,17 @@ namespace SS3D.Systems.Tile.TileMapCreator
                 dimmed[i] = dimMaterial;
 
             renderer.sharedMaterials = dimmed;
+            return added;
         }
 
-        private static void RestoreRenderer(Renderer renderer)
+        /// <summary>True when it was dimmed.</summary>
+        private static bool RestoreRenderer(Renderer renderer)
         {
             if (!OriginalMaterials.TryGetValue(renderer, out List<Material> originals))
-                return;
+                return false;
 
             renderer.SetSharedMaterials(originals);
-            OriginalMaterials.Remove(renderer);
+            return OriginalMaterials.Remove(renderer);
         }
 
         private static void RestoreAll()
@@ -233,6 +247,7 @@ namespace SS3D.Systems.Tile.TileMapCreator
             }
 
             OriginalMaterials.Clear();
+            DimmedCount.Clear();
         }
 
         private static Material GetDimMaterial()

@@ -17,28 +17,32 @@ namespace SS3D.Systems.Tile.MapImport
         /// <summary>How far from the middle of the tile an item may lie, so a pile doesn't start inside itself.</summary>
         private const float ItemSpread = 0.3f;
 
-        public static void AddTo(MapImportPlan plan, MapImportCellPlan cellPlan, DmmCell cell, Ss13TypeMapper mapper,
+        /// <returns>How many it added to the plan.</returns>
+        public static int AddTo(MapImportPlan plan, MapImportCellPlan cellPlan, DmmCell cell, Ss13TypeMapper mapper,
             IReadOnlyDictionary<(int X, int Y), MapImportKind> structuralKinds)
         {
             structuralKinds.TryGetValue((cell.X, cell.Y), out MapImportKind structural);
             bool solid = structural is MapImportKind.Wall or MapImportKind.Window;
             HashSet<(string, Direction)> placed = new HashSet<(string, Direction)>();
             bool hasSpawn = false;
+            int before = cellPlan.Placements.Count + plan.Items.Count + plan.Spawns.Count;
 
             for (int i = 0; i < cell.Atoms.Count; i++)
             {
                 DmmAtom atom = cell.Atoms[i];
 
                 // The planner has counted the unmapped ones.
-                if (!mapper.TryMatch(atom.Path, out Ss13TypeMatch match, recordUnmapped: false))
+                if (!mapper.TryMatch(atom, out Ss13TypeMatch match, recordUnmapped: false))
                     continue;
 
                 switch (match.Kind)
                 {
                     case MapImportKind.Overlay when !solid:
                     {
-                        // A firelock without a facing stands across its passage, as an airlock does.
-                        if (!MapImportDirection.TryResolveExplicit(atom, out Direction facing))
+                        // A firelock without a facing stands across its passage, as an airlock does. Anything else faces
+                        // BYOND's south, or a pump between two walls would come in across its pipe.
+                        if (!MapImportDirection.TryResolveExplicit(atom, out Direction facing)
+                            && Ss13TypeMapEntry.IsPathOrSubtype(atom.Path, "/obj/machinery/door"))
                             facing = MapImportDirection.InferDoorDirection(cell.X, cell.Y, structuralKinds);
                         string so = Pick(match.SoName, cell, i);
                         if (placed.Add((so, facing)))
@@ -84,6 +88,8 @@ namespace SS3D.Systems.Tile.MapImport
                         break;
                 }
             }
+
+            return cellPlan.Placements.Count + plan.Items.Count + plan.Spawns.Count - before;
         }
 
         /// <summary>One of a type map entry's <c>A|B|C</c> names, always the same one for the same atom.</summary>

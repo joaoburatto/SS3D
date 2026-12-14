@@ -981,8 +981,8 @@ namespace SS3D.Systems.Tile
         }
 
         /// <summary>
-        /// Time-sliced station template restore. Yields every <see cref="AdjacencyEngine.LoadFrameMilliseconds"/> of work
-        /// so FishNet heartbeats keep ticking on MetaStation.
+        /// Time-sliced station template restore. <see cref="BulkLoadPacer"/> ends each frame after a time budget, so FishNet
+        /// heartbeats keep ticking.
         /// Pair with <see cref="BeginBulkMutation"/> and deferred area/disposal rebuilds.
         /// </summary>
         public IEnumerator LoadRoutine(
@@ -1012,7 +1012,7 @@ namespace SS3D.Systems.Tile
             SubSystems.TryGet(out TileSubSystem tileSystem);
 
             SavedTileChunk[] savedChunks = saveObject.savedChunkList ?? Array.Empty<SavedTileChunk>();
-            Stopwatch slice = Stopwatch.StartNew();
+            BulkLoadPacer pacer = new();
             int chunkIndex = 0;
             int placedTiles = 0;
             int placedItems = 0;
@@ -1084,12 +1084,8 @@ namespace SS3D.Systems.Tile
                         toBePlaced == so ? savedObject.setup : null, CountSkipped, toBePlaced == so ? savedObject.yaw : 0f,
                         out GameObject placedObject);
                     placedTiles++;
-
-                    if (yieldFrames && slice.ElapsedMilliseconds >= AdjacencyEngine.LoadFrameMilliseconds)
-                    {
+                    if (pacer.Placed() && yieldFrames)
                         yield return null;
-                        slice.Restart();
-                    }
                 }
             }
 
@@ -1126,11 +1122,8 @@ namespace SS3D.Systems.Tile
 
                 PlaceItemObject(savedItem.worldPosition, savedItem.rotation, toBePlaced, null, savedItem.setup, CountSkipped);
                 placedItems++;
-                if (yieldFrames && slice.ElapsedMilliseconds >= AdjacencyEngine.LoadFrameMilliseconds)
-                {
+                if (pacer.Placed() && yieldFrames)
                     yield return null;
-                    slice.Restart();
-                }
             }
 
             long placeMs = loadTimer.ElapsedMilliseconds;
@@ -1143,7 +1136,7 @@ namespace SS3D.Systems.Tile
             if (yieldFrames)
                 yield return null;
             long adjacencyStartMs = loadTimer.ElapsedMilliseconds;
-            IEnumerator adjacency = _adjacencyEngine.RefreshAll(yieldFrames ? AdjacencyEngine.LoadFrameMilliseconds : float.MaxValue);
+            IEnumerator adjacency = _adjacencyEngine.RefreshAll(yieldFrames ? BulkLoadPacer.FrameBudgetMs : float.MaxValue);
             while (adjacency.MoveNext())
                 yield return adjacency.Current;
             long adjacencyMs = loadTimer.ElapsedMilliseconds - adjacencyStartMs;
@@ -1152,7 +1145,8 @@ namespace SS3D.Systems.Tile
                 yield return null;
             // Template load skips per-tile observer churn; re-apply AOI + underfloor occlusion now
             // that every covering turf is present.
-            RefreshAllHostVisibility();
+            foreach (object step in TileMapLoadFinish.HostVisibility(this, pacer, yieldFrames))
+                yield return step;
 
             // Host may have had empty Observers during the first pass (debug: all outOfAoi).
             // Rebuild then refresh so in-AOI cells take the cover-hide branch after AOI show.
@@ -1164,9 +1158,8 @@ namespace SS3D.Systems.Tile
                 if (conn != null && conn.IsValid)
                 {
                     InstanceFinder.ServerManager.Objects.RebuildObservers(conn, timedOnly: false);
-                    if (yieldFrames)
-                        yield return null;
-                    RefreshAllHostVisibility();
+                    foreach (object step in TileMapLoadFinish.HostVisibility(this, pacer, yieldFrames))
+                        yield return step;
                 }
             }
 

@@ -12,12 +12,6 @@ namespace SS3D.Systems.Tile.Connections
     /// </summary>
     public sealed class AdjacencyEngine
     {
-        /// <summary>
-        /// What a load's placing and refresh take of a frame. In one go the refresh froze a 54,000-object station for over a second;
-        /// placing a fixed 64 objects a frame instead left the server waiting for its 60 fps cap, 14 of the load's 17 s.
-        /// </summary>
-        public const float LoadFrameMilliseconds = 16f;
-
         private readonly TileMap _map;
         private bool _holdQueue;
         private readonly Queue<PlacedTileObject> _queue = new();
@@ -96,8 +90,8 @@ namespace SS3D.Systems.Tile.Connections
         }
 
         /// <summary>
-        /// Refreshes every tile of the map, about this long a frame. Each gets a turn of its own, so none queues its neighbours,
-        /// and a pipe port has nothing to do: its pipes redraw themselves.
+        /// Refreshes every tile of the map, about this long a frame: in one go it froze a 54,000-object station for over a second.
+        /// Each gets a turn of its own, so none queues its neighbours, and a pipe port has nothing to do: its pipes redraw themselves.
         /// </summary>
         public IEnumerator RefreshAll(float frameMilliseconds)
         {

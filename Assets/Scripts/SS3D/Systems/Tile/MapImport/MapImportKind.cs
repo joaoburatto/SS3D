@@ -1,5 +1,6 @@
 namespace SS3D.Systems.Tile.MapImport
 {
+    /// <summary>How an import places a matched SS13 type. Saved in conversion table assets: append only, never renumber.</summary>
     public enum MapImportKind
     {
         Skip = 0,

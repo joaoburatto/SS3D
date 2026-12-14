@@ -157,11 +157,13 @@ namespace SS3D.Systems.Tile
         }
 
         /// <summary>
-        /// Refresh underfloor visibility for every cell occupied by a (multi-tile) turf.
+        /// Refresh underfloor visibility for every cell occupied by a (multi-tile) turf. Skipped during a bulk load:
+        /// <see cref="TileMap.LoadRoutine"/> re-applies cover for the whole map once at the end, and doing it per floor
+        /// (an observer rebuild for each plenum) cost 3 ms a floor on a BoxStation-sized map.
         /// </summary>
         public static void RefreshUnderfloorForTurf(TileMap map, PlacedTileObject turf)
         {
-            if (map == null || turf == null)
+            if (map == null || turf == null || map.IsBulkMutationActive)
                 return;
 
             Vector3 origin = new Vector3(turf.WorldOrigin.x, 0f, turf.WorldOrigin.y);

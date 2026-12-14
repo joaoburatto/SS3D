@@ -10,6 +10,9 @@ namespace SS3D.Systems.Tile.MapImport
     /// <summary>
     /// Builds a placement plan (Plenum + structural + infrastructure overlays) from parsed DMM cells.
     /// Does not touch the live tilemap — safe for EditMode tests.
+    /// Entries of phases not being imported (<see cref="Ss13TypeMapEntry.Later"/>) place nothing, but their turf still
+    /// counts as the cell's base: a later run of one phase alone lays its cables or doors on cells whose floor came in
+    /// earlier, with the cell's plenum (or lattice) under them, and door facing still sees the walls.
     /// </summary>
     public static class MapImportPlanner
     {
@@ -46,7 +49,7 @@ namespace SS3D.Systems.Tile.MapImport
                 originY = map.Cells.Min(c => c.Y);
             }
 
-            // Pass 1: structural kinds for door inference + wall-neighbour checks.
+            // Pass 1: structural kinds for door inference + wall-neighbour checks, later phases included.
             Dictionary<(int X, int Y), MapImportKind> structuralKinds = new Dictionary<(int, int), MapImportKind>();
             foreach (DmmCell cell in map.Cells)
             {
@@ -54,8 +57,8 @@ namespace SS3D.Systems.Tile.MapImport
                     continue;
                 if (!bbox.Contains(cell.X, cell.Y))
                     continue;
-                if (TryClassifyStructural(cell, mapper, recordUnmapped: false, out MapImportKind kind, out _, out _, out _))
-                    structuralKinds[(cell.X, cell.Y)] = kind;
+                if (TryClassifyStructural(cell, mapper, includeLater: true, out StructuralPick pick))
+                    structuralKinds[(cell.X, cell.Y)] = pick.Kind;
             }
 
             mapper.ResetUnmapped();
@@ -79,7 +82,7 @@ namespace SS3D.Systems.Tile.MapImport
 
                 if (!TryBuildCell(cell, mapper, structuralKinds, worldX, worldZ,
                         out MapImportKind structuralKind, out List<MapImportPlacement> placements,
-                        out OverlayCounts overlays))
+                        out OverlayCounts overlays, out bool placesAnything))
                 {
                     plan.SkippedCells++;
                     continue;
@@ -93,6 +96,13 @@ namespace SS3D.Systems.Tile.MapImport
                     WorldZ = worldZ,
                 };
                 cellPlan.Placements.AddRange(placements);
+                int fixtures = MapImportFixtures.AddTo(plan, cellPlan, cell, mapper, structuralKinds);
+                if (fixtures == 0 && !placesAnything)
+                {
+                    plan.SkippedCells++;
+                    continue;
+                }
+
                 plan.Cells.Add(cellPlan);
 
                 switch (structuralKind)
@@ -115,11 +125,16 @@ namespace SS3D.Systems.Tile.MapImport
                 plan.TablePlacements += overlays.Table;
                 plan.SmesPlacements += overlays.Smes;
                 plan.FurniturePlacements += overlays.Furniture;
-                MapImportFixtures.AddTo(plan, cellPlan, cell, mapper, structuralKinds);
             }
 
             foreach (KeyValuePair<string, int> pair in mapper.UnmappedCounts)
                 plan.UnmappedCounts[pair.Key] = pair.Value;
+
+            plan.Entries.AddRange(mapper.Config.Prefixes);
+            foreach (KeyValuePair<Ss13TypeMapEntry, int> pair in mapper.MatchedCounts)
+                plan.EntryCounts[pair.Key] = pair.Value;
+            plan.MapTags.AddRange(mapper.Config.MapTags);
+            plan.FromConversionTable = mapper.Config.FromConversionTable;
 
             return plan;
         }
@@ -149,6 +164,15 @@ namespace SS3D.Systems.Tile.MapImport
             public int Furniture;
         }
 
+        private struct StructuralPick
+        {
+            public MapImportKind Kind;
+            public string SoName;
+            public string ExtraSo;
+            public Direction Direction;
+            public bool DirectionExplicit;
+        }
+
         private static bool TryBuildCell(
             DmmCell cell,
             Ss13TypeMapper mapper,
@@ -157,17 +181,21 @@ namespace SS3D.Systems.Tile.MapImport
             int worldZ,
             out MapImportKind structuralKind,
             out List<MapImportPlacement> placements,
-            out OverlayCounts overlays)
+            out OverlayCounts overlays,
+            out bool placesAnything)
         {
-            structuralKind = MapImportKind.Skip;
             placements = new List<MapImportPlacement>();
             overlays = default;
+            placesAnything = false;
 
-            bool hasStructural = TryClassifyStructural(cell, mapper, recordUnmapped: false, out structuralKind,
-                out string structuralSo, out Direction structuralDir, out bool doorDirExplicit);
+            bool hasStructural = TryClassifyStructural(cell, mapper, includeLater: false, out StructuralPick structural);
+            structuralKind = structural.Kind;
+            Direction structuralDir = structural.Direction;
+            bool hasLaterStructural = !hasStructural && TryClassifyStructural(cell, mapper, includeLater: true, out _);
 
-            // Space without even a lattice: nothing here has anything to stand on.
-            if (!hasStructural && !HasLattice(cell, mapper))
+            // Space without even a lattice: nothing here has anything to stand on. The turf or the lattice may belong to a
+            // phase that isn't being imported.
+            if (!hasStructural && !hasLaterStructural && !HasLattice(cell, mapper))
             {
                 ListEverything(cell, mapper);
                 return false;
@@ -178,12 +206,13 @@ namespace SS3D.Systems.Tile.MapImport
             DmmAtom disposalAtom = null;
             List<string> mailSorting = null;
             Ss13TypeMatch? apc = null;
-            Ss13TypeMatch? light = null;
             Ss13TypeMatch? lattice = null;
+            Ss13TypeMatch? laterLattice = null;
             DmmAtom apcAtom = null;
-            DmmAtom lightAtom = null;
             Direction apcTowardWall = MapImportDirection.ByondDefault;
-            Direction lightTowardWall = MapImportDirection.ByondDefault;
+
+            // A cell can hold a light, a fire alarm and a light switch: one of each tile object, each on its wall side.
+            Dictionary<string, (Ss13TypeMatch Match, DmmAtom Atom)> mounts = new(StringComparer.Ordinal);
 
             Dictionary<string, Ss13TypeMatch> pipesBySo = new Dictionary<string, Ss13TypeMatch>(StringComparer.Ordinal);
 
@@ -199,12 +228,21 @@ namespace SS3D.Systems.Tile.MapImport
                     continue;
                 }
 
-                if (!mapper.TryMatch(atom.Path, out Ss13TypeMatch match, recordUnmapped: true))
+                if (!mapper.TryMatch(atom, out Ss13TypeMatch match, recordUnmapped: true))
                     continue;
+
+                if (match.Later)
+                {
+                    // A later lattice is still what the cell stands on.
+                    if (match.Entry.Kind == MapImportKind.Lattice && !string.IsNullOrEmpty(match.SoName))
+                        laterLattice = Prefer(laterLattice, match);
+                    continue;
+                }
 
                 switch (match.Kind)
                 {
-                    case MapImportKind.Skip:
+                    // An empty conversion table row has its own line in the report.
+                    case MapImportKind.Skip when !mapper.Config.FromConversionTable:
                         mapper.RecordUnmapped(atom.Path);
                         break;
                     case MapImportKind.Wall:
@@ -255,7 +293,8 @@ namespace SS3D.Systems.Tile.MapImport
                         ConsiderFurniture(ref furniture, FurniturePriorityTable, match.SoName, MapImportKind.Table, atom, mapper);
                         break;
                     case MapImportKind.Furniture:
-                        ConsiderFurniture(ref furniture, FurniturePriorityOther, MapImportFixtures.Pick(match.SoName, cell, 0), MapImportKind.Furniture, atom, mapper);
+                        ConsiderFurniture(ref furniture, FurniturePriorityOther, MapImportFixtures.Pick(match.SoName, cell, 0),
+                            MapImportKind.Furniture, atom, mapper);
                         break;
                     case MapImportKind.Apc:
                         if (TakeOrList(ref apc, ref apcAtom, match, atom, mapper))
@@ -266,27 +305,49 @@ namespace SS3D.Systems.Tile.MapImport
 
                         break;
                     case MapImportKind.Light:
-                        if (TakeOrList(ref light, ref lightAtom, match, atom, mapper))
+                        if (string.IsNullOrEmpty(match.SoName))
+                            break;
+
+                        if (!mounts.TryGetValue(match.SoName, out (Ss13TypeMatch Match, DmmAtom Atom) mount))
                         {
-                            if (!MapImportDirection.TryResolveExplicit(atom, out lightTowardWall))
-                                lightTowardWall = MapImportDirection.ByondDefault;
+                            mounts[match.SoName] = (match, atom);
+                            break;
                         }
 
+                        bool better = match.MatchedPrefix.Length > mount.Match.MatchedPrefix.Length;
+                        mapper.RecordUnmapped(better ? mount.Atom.Path : atom.Path);
+                        if (better)
+                            mounts[match.SoName] = (match, atom);
                         break;
                 }
             }
 
-            if (hasStructural && structuralKind == MapImportKind.Door && !doorDirExplicit)
-                structuralDir = MapImportDirection.InferDoorDirection(cell.X, cell.Y, structuralKinds);
+            // The piece placed with the structure, such as the grille under a grilled window, has the furniture place before a table.
+            bool placesExtra = hasStructural && !string.IsNullOrEmpty(structural.ExtraSo)
+                && (furniture.Atom == null || furniture.Priority < FurniturePriorityOther);
+            if (placesExtra && furniture.Atom != null)
+                mapper.RecordUnmapped(furniture.Atom.Path);
+
+            placesAnything = hasStructural || lattice.HasValue || cable.HasValue || pipesBySo.Count > 0 ||
+                             disposal.HasValue || furniture.Atom != null || apc.HasValue || mounts.Count > 0;
+
+            // The walls decide a door's facing; its dir only breaks a tie. Paradise's airlocks carry dir = 4 in an east-west
+            // wall run, so dir read as a facing turned them across their own passage.
+            if (hasStructural && structuralKind == MapImportKind.Door &&
+                MapImportDirection.TryInferDoorDirection(cell.X, cell.Y, structuralKinds, out Direction byWalls))
+                structuralDir = byWalls;
+            else if (hasStructural && structuralKind == MapImportKind.Door && !structural.DirectionExplicit)
+                structuralDir = MapImportDirection.ByondDefault;
 
             // Space + lattice (no turf) is a valid cell; lattice replaces Plenum.
-            string plenumSo = lattice.HasValue ? lattice.Value.SoName : PlenumSoName;
+            Ss13TypeMatch? baseLattice = lattice ?? laterLattice;
+            string plenumSo = baseLattice.HasValue ? baseLattice.Value.SoName : PlenumSoName;
             placements.Add(new MapImportPlacement { SoName = plenumSo, Direction = Direction.North });
             if (lattice.HasValue)
                 overlays.Lattice = 1;
 
             if (hasStructural)
-                placements.Add(new MapImportPlacement { SoName = structuralSo, Direction = structuralDir });
+                placements.Add(new MapImportPlacement { SoName = structural.SoName, Direction = structuralDir });
 
             if (cable.HasValue)
             {
@@ -306,7 +367,12 @@ namespace SS3D.Systems.Tile.MapImport
                 overlays.Disposal = 1;
             }
 
-            if (furniture.Atom != null)
+            if (placesExtra)
+            {
+                placements.Add(new MapImportPlacement { SoName = structural.ExtraSo, Direction = Direction.North });
+                overlays.Furniture = 1;
+            }
+            else if (furniture.Atom != null)
             {
                 placements.Add(new MapImportPlacement
                 {
@@ -346,28 +412,32 @@ namespace SS3D.Systems.Tile.MapImport
                 overlays.Apc = 1;
             }
 
-            if (light.HasValue)
+            foreach ((Ss13TypeMatch Match, DmmAtom Atom) mount in mounts.Values)
             {
-                placements.Add(CreateWallMountPlacement(light.Value.SoName, lightTowardWall, worldX, worldZ));
-                overlays.Light = 1;
+                placements.Add(CreateWallMountPlacement(mount.Match.SoName, MapImportDirection.Resolve(mount.Atom), worldX, worldZ));
+                overlays.Light++;
             }
 
             return true;
         }
 
+        /// <summary>
+        /// The cell's turf: wall, then window, door, floor. With <paramref name="includeLater"/>, entries of phases not
+        /// being imported count too (for door facing, and to know the cell has a turf at all).
+        /// </summary>
         private static bool TryClassifyStructural(
             DmmCell cell,
             Ss13TypeMapper mapper,
-            bool recordUnmapped,
-            out MapImportKind kind,
-            out string soName,
-            out Direction dir,
-            out bool dirExplicit)
+            bool includeLater,
+            out StructuralPick pick)
         {
-            kind = MapImportKind.Skip;
-            soName = string.Empty;
-            dir = MapImportDirection.ByondDefault;
-            dirExplicit = false;
+            pick = new StructuralPick
+            {
+                Kind = MapImportKind.Skip,
+                SoName = string.Empty,
+                ExtraSo = string.Empty,
+                Direction = MapImportDirection.ByondDefault,
+            };
 
             Ss13TypeMatch? wall = null;
             Ss13TypeMatch? window = null;
@@ -378,10 +448,18 @@ namespace SS3D.Systems.Tile.MapImport
 
             foreach (DmmAtom atom in cell.Atoms)
             {
-                if (!mapper.TryMatch(atom.Path, out Ss13TypeMatch match, recordUnmapped))
+                if (!mapper.TryMatch(atom, out Ss13TypeMatch match, recordUnmapped: false))
                     continue;
 
-                switch (match.Kind)
+                MapImportKind kind = match.Kind;
+                if (match.Later)
+                {
+                    if (!includeLater)
+                        continue;
+                    kind = match.Entry.Kind;
+                }
+
+                switch (kind)
                 {
                     case MapImportKind.Wall:
                         wall = Prefer(wall, match);
@@ -399,37 +477,37 @@ namespace SS3D.Systems.Tile.MapImport
                 }
             }
 
+            Ss13TypeMatch picked;
             if (wall.HasValue)
             {
-                kind = MapImportKind.Wall;
-                soName = wall.Value.SoName;
-                return true;
+                pick.Kind = MapImportKind.Wall;
+                picked = wall.Value;
             }
-
-            if (window.HasValue)
+            else if (window.HasValue)
             {
-                kind = MapImportKind.Window;
-                soName = window.Value.SoName;
-                return true;
+                pick.Kind = MapImportKind.Window;
+                picked = window.Value;
             }
-
-            if (door.HasValue)
+            else if (door.HasValue)
             {
-                kind = MapImportKind.Door;
-                soName = door.Value.SoName;
-                dir = doorDir;
-                dirExplicit = doorExplicit;
-                return true;
+                pick.Kind = MapImportKind.Door;
+                picked = door.Value;
+                pick.Direction = doorDir;
+                pick.DirectionExplicit = doorExplicit;
             }
-
-            if (floor.HasValue)
+            else if (floor.HasValue)
             {
-                kind = MapImportKind.Floor;
-                soName = floor.Value.SoName;
-                return true;
+                pick.Kind = MapImportKind.Floor;
+                picked = floor.Value;
+            }
+            else
+            {
+                return false;
             }
 
-            return false;
+            pick.SoName = picked.SoName;
+            pick.ExtraSo = picked.ExtraSo;
+            return true;
         }
 
         internal static MapImportPlacement CreateWallMountPlacement(
@@ -464,14 +542,26 @@ namespace SS3D.Systems.Tile.MapImport
             current = new FurnitureChoice { Priority = priority, SoName = soName, Kind = kind, Atom = atom };
         }
 
-        private static bool HasLattice(DmmCell cell, Ss13TypeMapper mapper) => cell.Atoms.Any(atom =>
-            mapper.TryMatch(atom.Path, out Ss13TypeMatch match, recordUnmapped: false) && match.Kind == MapImportKind.Lattice);
+        /// <summary>Whether the cell has a lattice to stand on, of any phase.</summary>
+        private static bool HasLattice(DmmCell cell, Ss13TypeMapper mapper)
+        {
+            foreach (DmmAtom atom in cell.Atoms)
+            {
+                if (mapper.TryMatch(atom, out Ss13TypeMatch match, recordUnmapped: false) && !string.IsNullOrEmpty(match.SoName)
+                    && (match.Later ? match.Entry.Kind : match.Kind) == MapImportKind.Lattice)
+                    return true;
+            }
+
+            return false;
+        }
 
         private static void ListEverything(DmmCell cell, Ss13TypeMapper mapper)
         {
             foreach (DmmAtom atom in cell.Atoms)
             {
-                if (mapper.TryMatch(atom.Path, out _, recordUnmapped: true))
+                bool wouldPlace = mapper.TryMatch(atom, out Ss13TypeMatch match, recordUnmapped: true)
+                    && !match.Later && (match.Kind != MapImportKind.Skip || !mapper.Config.FromConversionTable);
+                if (wouldPlace)
                     mapper.RecordUnmapped(atom.Path);
             }
         }

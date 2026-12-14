@@ -185,6 +185,7 @@ Destroyed walls automatically produce wind, because wind is the air speed the ed
 - **Gas let into a wall's tile never reaches the room:** `TryAddMolesAtTemperature` adds it to a `Blocked` cell, which stays blocked and is never simulated, so the gas is trapped with no error. A vessel pressed against a wall can round onto the wall's tile, so resolve a loose vessel's tile through `VesselAir.TileFor`, giving it the tile from `TileMaps.TileUnder` so that it also works aboard a shuttle.
 - **A vessel can leave the grid:** past the chunks there is no cell, and returning early there freezes its synced leak and its thrust for good. A holed one leaks to `MatterAccount.Space`; an open valve waits, since a loading map has no cells yet either.
 - **Every item's `Rigidbody` has a mass of 1:** scale forces by `Item.Weight`, not `body.mass`. Unity also stops any body turning at 7 rad/s, so a holed vessel raises its own cap (`PunctureThrust.MaxSpin`).
+- **Atmos start-up was quadratic in the map's size:** `AtmosSimulation.CreateChunk` searched `_coordToIndex` for the tile of every cell it linked, so seeding BoxStation's 119 chunks took 12 s in one frame right after the load. `CreateChunk` now links a new chunk's cells from their coordinates. Guarded by `AtmosNeighbourTests.EveryLink_NamesTheAdjacentCell_WhicheverOrderChunksLoad`. Hit 2026-12-14.
 
 ## Tests
 

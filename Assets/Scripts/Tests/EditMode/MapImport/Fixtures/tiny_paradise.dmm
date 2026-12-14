@@ -1,0 +1,51 @@
+"aaa" = (
+/turf/space,
+/area/space)
+"aab" = (
+/obj/structure/lattice,
+/turf/space,
+/area/space/nearstation)
+"aac" = (
+/turf/simulated/floor/catwalk,
+/area/space/nearstation)
+"aad" = (
+/turf/simulated/wall/r_wall,
+/area/station/hallway)
+"aae" = (
+/obj/effect/spawner/window/reinforced/grilled,
+/turf/simulated/floor/plating,
+/area/station/hallway)
+"aaf" = (
+/turf/simulated/floor/plasteel{
+	icon_state = "freezerfloor"
+	},
+/area/station/hallway)
+"aag" = (
+/obj/structure/table,
+/turf/simulated/floor/plasteel,
+/area/station/hallway)
+"aah" = (
+/obj/structure/table_frame,
+/turf/simulated/floor/plasteel,
+/area/station/hallway)
+"aai" = (
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/turf/simulated/floor/plasteel,
+/area/station/hallway)
+"aaj" = (
+/obj/machinery/button/windowtint,
+/turf/simulated/floor/plasteel,
+/area/station/hallway)
+"aak" = (
+/obj/machinery/door/airlock,
+/turf/simulated/floor/plasteel,
+/area/station/hallway)
+
+(1,1,1) = {"
+aaeaadaab
+aafaakaag
+aahaadaai
+aajaacaaa
+"}

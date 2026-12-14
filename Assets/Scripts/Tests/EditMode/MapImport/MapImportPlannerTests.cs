@@ -53,6 +53,8 @@ namespace SS3D.Tests.EditMode.MapImport
             Assert.IsTrue(mapper.TryMatch("/turf/closed/wall/r_wall", out Ss13TypeMatch match));
             Assert.AreEqual(MapImportKind.Wall, match.Kind);
             Assert.AreEqual("SteelWallReinforced", match.SoName);
+            Assert.IsTrue(mapper.TryMatch("/obj/machinery/door/airlock/maintenance_hatch", out Ss13TypeMatch hatch));
+            Assert.AreEqual("MaintenanceAirlock", hatch.SoName, "a YAML row is a plain prefix, unlike a conversion table's");
         }
 
         [Test]
