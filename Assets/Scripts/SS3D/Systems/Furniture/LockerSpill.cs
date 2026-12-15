@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SS3D.Systems.Entities.Dragging;
 using SS3D.Systems.Inventory.Containers;
 using SS3D.Systems.Inventory.Items;
 using UnityEngine;
@@ -65,12 +66,38 @@ namespace SS3D.Systems.Furniture
             _solid = GetComponent<Collider>();
             _contents = GetComponentInChildren<LockerContents>(true);
             _container = _contents != null ? _contents.GetComponent<AttachedContainer>() : null;
+
+            // Asleep until a drag starts: BoxStation's 401 lockers ran this every physics step for nothing (1 ms a
+            // frame, 2026-12-15).
+            DragRegistry.Changed += HandleDragChanged;
+            enabled = false;
+        }
+
+        private void OnDestroy() => DragRegistry.Changed -= HandleDragChanged;
+
+        private void HandleDragChanged()
+        {
+            bool dragged = _draggable != null && _draggable.Dragged;
+            if (dragged && !enabled)
+            {
+                _last = transform.position;
+                _travelled = 0f;
+            }
+
+            enabled = dragged || _falling.Count > 0;
         }
 
         private void FixedUpdate()
         {
             if (!_locker.IsServerInitialized || _draggable == null || _container == null)
             {
+                enabled = false;
+                return;
+            }
+
+            if (!_draggable.Dragged && _falling.Count == 0)
+            {
+                enabled = false;
                 return;
             }
 
