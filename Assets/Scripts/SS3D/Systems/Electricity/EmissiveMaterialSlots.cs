@@ -5,11 +5,11 @@ using UnityEngine;
 namespace SS3D.Systems.Electricity
 {
     /// <summary>
-    /// Drives <c>_Lumin</c> / <c>_EmissionColor</c> through per-material <see cref="MaterialPropertyBlock"/>s,
-    /// keeping each material's own powered values. A single renderer-wide block seeded from the first
-    /// emissive material wrote e.g. <c>Palette</c>'s black emission onto the <c>PaletteEmission</c> submesh,
-    /// so multi-material machines never glowed. Plain class: create it from Awake/Start, not a field initializer
-    /// (Unity disallows constructing a MaterialPropertyBlock during serialization).
+    /// Drives <c>_Lumin</c> / <c>_EmissionColor</c> per material slot, keeping each material's own powered values: a
+    /// single value for the whole renderer wrote e.g. <c>Palette</c>'s black emission onto the <c>PaletteEmission</c>
+    /// submesh, so multi-material machines never glowed. The values go in the renderer's own copy of the slot
+    /// (<see cref="OwnMaterials"/>), made the first time the slot shows anything but its material's values; a property
+    /// block would take the renderer off the SRP Batcher (700 unpowered doors on BoxStation, 2026-12-14).
     /// </summary>
     public sealed class EmissiveMaterialSlots
     {
@@ -27,7 +27,6 @@ namespace SS3D.Systems.Electricity
         }
 
         private readonly List<Slot> _slots = new();
-        private MaterialPropertyBlock _block;
         private bool _hasApplied;
         private float _lastLuminScale;
         private Color _lastEmission;
@@ -54,7 +53,8 @@ namespace SS3D.Systems.Electricity
                 Material[] materials = renderer.sharedMaterials;
                 for (int i = 0; i < materials.Length; i++)
                 {
-                    Material material = materials[i];
+                    // The powered values are the material's own, not a copy's this already darkened.
+                    Material material = OwnMaterials.Original(renderer, i, materials[i]);
                     if (material == null || (include != null && !include(material)))
                         continue;
 
@@ -99,21 +99,29 @@ namespace SS3D.Systems.Electricity
             _lastLuminScale = luminScale;
             _lastEmission = emission;
             _lastWasOverride = isOverride;
-            _block ??= new MaterialPropertyBlock();
 
             foreach (Slot slot in _slots)
             {
                 if (slot.Renderer == null)
                     continue;
 
-                slot.Renderer.GetPropertyBlock(_block, slot.MaterialIndex);
+                float lumin = slot.Lumin * luminScale;
+                Color color = isOverride ? emission : Multiply(slot.Emission, emission);
+                // A slot still showing its material's own values needs no copy (every powered machine at load).
+                if (!OwnMaterials.Has(slot.Renderer, slot.MaterialIndex)
+                    && (!slot.HasLumin || Mathf.Approximately(lumin, slot.Lumin))
+                    && (!slot.HasEmission || color == slot.Emission))
+                    continue;
+
+                Material material = OwnMaterials.Slot(slot.Renderer, slot.MaterialIndex);
+                if (material == null)
+                    continue;
+
                 if (slot.HasLumin)
-                    _block.SetFloat(LuminId, slot.Lumin * luminScale);
+                    material.SetFloat(LuminId, lumin);
 
                 if (slot.HasEmission)
-                    _block.SetColor(EmissionColorId, isOverride ? emission : Multiply(slot.Emission, emission));
-
-                slot.Renderer.SetPropertyBlock(_block, slot.MaterialIndex);
+                    material.SetColor(EmissionColorId, color);
             }
         }
 

@@ -156,10 +156,9 @@ namespace SS3D.Systems.Furniture
         private AirlockPanelMotion _panelMotion;
         private DoorwayHold _doorwayHold;
         private bool _animatedOpen;
+        private List<BakedBlendShapes> _bakedPanels;
 
         public ReadOnlyCollection<Renderer> MeshesToColor => _meshesToColor.AsReadOnly();
-
-        public ReadOnlyCollection<SkinnedMeshRenderer> SkinnedMeshesToColor => _skinnedMeshesToColor.AsReadOnly();
 
         public bool IsOpen => _isOpen.Value;
 
@@ -216,6 +215,7 @@ namespace SS3D.Systems.Furniture
         {
             _isOpen.OnChange += OnOpenChanged;
             _welded.OnChange += OnWeldedChanged;
+            _bakedPanels = BakedBlendShapes.ReplaceAll(_skinnedMeshesToColor, this);
             // Every peer needs it, not only the server: the door light reads IsPowered on clients too.
             if (_powerConsumer == null)
             {
@@ -310,7 +310,7 @@ namespace SS3D.Systems.Furniture
                 color = DoorLightIdleColor;
             }
 
-            _doorLight ??= new AirlockDoorLight(_meshesToColor, _skinnedMeshesToColor, _doorLightMaterialIndex);
+            _doorLight ??= new AirlockDoorLight(_meshesToColor, _skinnedMeshesToColor, _bakedPanels, _doorLightMaterialIndex);
             _doorLight.Paint(color);
         }
 
@@ -815,6 +815,7 @@ namespace SS3D.Systems.Furniture
             DoorwayHold.Note(ref _doorwayHold, this, _isOpen.Value);
         }
 
+        /// <summary>A door at rest has its animator off: a move wakes it until the panels settle (<see cref="AirlockPanelMotion"/>).</summary>
         private void UpdateAnimator()
         {
             if (_animator == null)
@@ -822,19 +823,13 @@ namespace SS3D.Systems.Furniture
                 return;
             }
 
-            _animator.SetBool(OpenId, _isOpen.Value);
-            if (_animatedOpen != _isOpen.Value)
-            {
-                _animatedOpen = _isOpen.Value;
-                AnimatePanelMotion();
-            }
-        }
-
-        /// <summary>Off-camera, a moving door keeps animating until its panels settle (<see cref="AirlockPanelMotion"/>).</summary>
-        private void AnimatePanelMotion()
-        {
             _panelMotion ??= new AirlockPanelMotion(this, _animator);
-            _panelMotion.Begin();
+            _panelMotion.Show(moved: _animatedOpen != _isOpen.Value);
+            _animatedOpen = _isOpen.Value;
+            if (_animator.enabled)
+            {
+                _animator.SetBool(OpenId, _isOpen.Value);
+            }
         }
 
         private void NotifyTileStateChanged()

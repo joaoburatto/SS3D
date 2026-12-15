@@ -1,10 +1,5 @@
 ﻿Shader "Custom/Selection"
 {
-    Properties
-    {
-        _SelectionColor ("Selection Color", Color) = (0, 0, 0, 1)
-    }
-
     SubShader
     {
         Tags
@@ -31,10 +26,11 @@
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            float4 _SelectionColor;
-            // Globals the pick pass sets before each draw (SelectionPickRendererFeature): the doorway box of an airlock
-            // leaf's slot (DoorwayClipShader), so the part of the leaf that slid into the wall can't be picked. Zero
-            // keeps everything.
+            // Globals the pick pass sets before each draw (SelectionPickRendererFeature): the object's pick colour, already
+            // in the active colour space (not a property block: a skinned draw reads its renderer's own block, and one left
+            // on the renderer takes it off the SRP Batcher), and the doorway box of an airlock leaf's slot
+            // (DoorwayClipShader), so the part of the leaf that slid into the wall can't be picked. Zero keeps everything.
+            float4 _SelectionPickColor;
             float4 _SelectionClipRow0;
             float4 _SelectionClipRow1;
             float4 _SelectionClipRow2;
@@ -65,7 +61,7 @@
                 float3 inBox = abs(float3(dot(_SelectionClipRow0, doorwayPoint), dot(_SelectionClipRow1, doorwayPoint),
                     dot(_SelectionClipRow2, doorwayPoint)));
                 clip(0.5 - max(inBox.x, max(inBox.y, inBox.z)));
-                return _SelectionColor;
+                return _SelectionPickColor;
             }
             ENDHLSL
         }
@@ -87,10 +83,11 @@
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            float4 _SelectionColor;
-            // Globals the pick pass sets before each draw (SelectionPickRendererFeature): the doorway box of an airlock
-            // leaf's slot (DoorwayClipShader), so the part of the leaf that slid into the wall can't be picked. Zero
-            // keeps everything.
+            // Globals the pick pass sets before each draw (SelectionPickRendererFeature): the object's pick colour, already
+            // in the active colour space (not a property block: a skinned draw reads its renderer's own block, and one left
+            // on the renderer takes it off the SRP Batcher), and the doorway box of an airlock leaf's slot
+            // (DoorwayClipShader), so the part of the leaf that slid into the wall can't be picked. Zero keeps everything.
+            float4 _SelectionPickColor;
             float4 _SelectionClipRow0;
             float4 _SelectionClipRow1;
             float4 _SelectionClipRow2;
@@ -121,7 +118,7 @@
                 float3 inBox = abs(float3(dot(_SelectionClipRow0, doorwayPoint), dot(_SelectionClipRow1, doorwayPoint),
                     dot(_SelectionClipRow2, doorwayPoint)));
                 clip(0.5 - max(inBox.x, max(inBox.y, inBox.z)));
-                return _SelectionColor;
+                return _SelectionPickColor;
             }
             ENDHLSL
         }

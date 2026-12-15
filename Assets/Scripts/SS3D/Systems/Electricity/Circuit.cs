@@ -25,6 +25,10 @@ namespace SS3D.Systems.Electricity
 
         private float _pendingProducerSurplus;
 
+        // Nothing on it makes or stores power and its cable-fed consumers are off already: until its devices or the APC
+        // index change, a tick has nothing to do.
+        private bool _unpoweredSettled;
+
         // kW each SMES has put out so far this tick. Cables, rooms and APC cells share one output rating between them, as
         // /tg/'s SMES adds exactly its output level to the powernet.
         private readonly Dictionary<IPowerStorage, float> _outputKw = new();
@@ -59,6 +63,7 @@ namespace SS3D.Systems.Electricity
         /// </summary>
         public void AddElectricDevice(IElectricDevice device)
         {
+            _unpoweredSettled = false;
             switch (device)
             {
                 case IPowerConsumer consumer:
@@ -151,6 +156,20 @@ namespace SS3D.Systems.Electricity
         /// </summary>
         public void UpdateCableDistributionOnly(float tickSeconds = ElectricityUnits.DefaultTickSeconds)
         {
+            // Nothing on it makes or stores power, so its cable-fed consumers are off. An airlock on no cable is a circuit
+            // of its own; this skips their channel lookups, which read the area map (BoxStation, 2026-12-14).
+            if (_producers.Count == 0 && _storages.Count == 0)
+            {
+                _pendingProducerSurplus = 0f;
+                if (!_unpoweredSettled)
+                {
+                    _poweredConsumersScratch.Clear();
+                    _unpoweredSettled = !UpdateConsumerStatus(_poweredConsumersScratch);
+                }
+
+                return;
+            }
+
             _outputKw.Clear();
             FillActiveConsumers(_activeConsumersScratch);
             _pendingProducerSurplus = ConsumePower(
@@ -239,8 +258,13 @@ namespace SS3D.Systems.Electricity
         /// Turn on or off consumers, depending on whether they are powered.
         /// </summary>
         /// <param name="poweredConsumers">Consumers, that were powered</param>
-        private void UpdateConsumerStatus(List<IPowerConsumer> poweredConsumers)
+        /// <summary>Which consumers on its cable are off may have changed: an APC took some over or let them go.</summary>
+        public void RecheckConsumers() => _unpoweredSettled = false;
+
+        /// <returns>Whether any consumer's status changed.</returns>
+        private bool UpdateConsumerStatus(List<IPowerConsumer> poweredConsumers)
         {
+            bool changed = false;
             _poweredSetScratch.Clear();
             for (int i = 0; i < poweredConsumers.Count; i++)
             {
@@ -261,8 +285,11 @@ namespace SS3D.Systems.Electricity
                 {
                     consumer.PowerStatus = target;
                     PowerStateVersion.Bump();
+                    changed = true;
                 }
             }
+
+            return changed;
         }
 
         /// <summary>

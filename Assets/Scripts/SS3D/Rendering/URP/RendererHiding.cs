@@ -48,6 +48,10 @@ namespace SS3D.Rendering.URP
         private static readonly Dictionary<Renderer, Reason> Hidden = new(ReferenceComparer<Renderer>.Instance);
         private static readonly List<Renderer> Dead = new();
 
+        // Prune again only once the registry has doubled since the last prune. Pruning on every change past
+        // PruneAbove made each one a scan of every hidden renderer: 2 ms a hide, 90 s for BoxStation's plenums.
+        private static int NextPrune = PruneAbove;
+
         public static void Set(Renderer renderer, Reason reason, bool hidden)
         {
             if (renderer == null)
@@ -64,8 +68,11 @@ namespace SS3D.Rendering.URP
                 Hidden[renderer] = next;
 
             renderer.forceRenderingOff = next != 0;
-            if (Hidden.Count > PruneAbove)
+            if (Hidden.Count > NextPrune)
+            {
                 PruneDestroyed();
+                NextPrune = Math.Max(PruneAbove, Hidden.Count * 2);
+            }
         }
 
         public static bool IsHidden(Renderer renderer, Reason reason) =>
@@ -99,6 +106,7 @@ namespace SS3D.Rendering.URP
         private static int ResetStatics()
         {
             Hidden.Clear();
+            NextPrune = PruneAbove;
             return 0;
         }
     }

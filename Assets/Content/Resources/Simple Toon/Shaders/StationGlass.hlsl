@@ -1,7 +1,9 @@
 #ifndef SS3D_STATION_GLASS_INCLUDED
 #define SS3D_STATION_GLASS_INCLUDED
 
-// Station glass, two passes over whatever is behind it.
+// Station glass, two passes over whatever is behind it. Transmit runs for every pane in one sweep
+// before the transparent pass (StationGlassFeature), Surface in it, so a transparent thing behind a
+// pane (smoke, fire) is not tinted by the pane, only covered by its film.
 //
 //   Transmit  behind × T          T = the palette swatch's hue (not its darkness) eased in by
 //                                 _TintStrength, and a little dimming (_Dim), both more at grazing

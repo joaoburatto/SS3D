@@ -146,7 +146,8 @@ MonoBehaviour:
   - {fileID: -6234567890123456789}
   - {fileID: -1301564243132305280}
   - {fileID: 4526057738103989767}
-  m_RendererFeatureMap: b40c71618abf661d6dc57abbd793e549b20caf1e17af438fcd16f0a28d236b8a9d746509580606cea9a5a735369dff2beb7e223d895d7aa980b0bf8337eaefed07a6986088c9cf3e
+  - {fileID: 2417995169568963445}
+  m_RendererFeatureMap: b40c71618abf661d6dc57abbd793e549b20caf1e17af438fcd16f0a28d236b8a9d746509580606cea9a5a735369dff2beb7e223d895d7aa980b0bf8337eaefed07a6986088c9cf3e75bbc4aecb718e21
   m_UseNativeRenderPass: 0
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
@@ -175,6 +176,19 @@ MonoBehaviour:
   m_DepthTextureFormat: 0
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 0
+--- !u!114 &2417995169568963445
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 265399d0d981480f93516c8cbc8332be, type: 3}
+  m_Name: StationGlassFeature
+  m_EditorClassIdentifier: SS3D.Rendering.URP::SS3D.Rendering.URP.StationGlassFeature
+  m_Active: 1
 --- !u!114 &2118591275785587892
 MonoBehaviour:
   m_ObjectHideFlags: 0

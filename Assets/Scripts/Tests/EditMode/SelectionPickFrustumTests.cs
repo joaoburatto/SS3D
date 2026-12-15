@@ -297,6 +297,35 @@ namespace EditorTests
         }
 
         [Test]
+        public void UnregisterSource_KeepsEveryOtherSourceInTheWalk_Once()
+        {
+            var first = new StubPickSource(Vector3.zero, Color.red);
+            var middle = new StubPickSource(Vector3.zero, Color.green);
+            var last = new StubPickSource(Vector3.zero, Color.blue);
+            SelectionPickContext.RegisterSource(first);
+            SelectionPickContext.RegisterSource(middle);
+            SelectionPickContext.RegisterSource(last);
+            SelectionPickContext.RegisterSource(last);
+
+            SelectionPickContext.UnregisterSource(first);
+            SelectionPickContext.UnregisterSource(first);
+            SelectionPickContext.ClearRequest();
+            SelectionPickContext.CollectPickDraws(new List<SelectionPickContext.PickDraw>());
+
+            Assert.AreEqual(0, first.CollectCalls, "An unregistered source must leave the walk");
+            Assert.AreEqual(1, middle.CollectCalls, "The others stay, once each");
+            Assert.AreEqual(1, last.CollectCalls, "The source swapped into the gap stays, once, even if registered twice");
+
+            SelectionPickContext.UnregisterSource(last);
+            SelectionPickContext.RegisterSource(first);
+            SelectionPickContext.CollectPickDraws(new List<SelectionPickContext.PickDraw>());
+
+            Assert.AreEqual(1, first.CollectCalls);
+            Assert.AreEqual(2, middle.CollectCalls);
+            Assert.AreEqual(1, last.CollectCalls);
+        }
+
+        [Test]
         public void CollectPickDraws_FixedSource_IsNotPolled()
         {
             var cameraGo = new GameObject("PickFixedSourceCamera");

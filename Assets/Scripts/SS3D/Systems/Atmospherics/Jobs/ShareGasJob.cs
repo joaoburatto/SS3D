@@ -59,8 +59,10 @@ namespace SS3D.Systems.Atmospherics.Jobs
                 if (c < 0 || c >= CellMeta.Length)
                     continue;
 
+                // Only registered gases: nothing writes the other slots of the 64, and copying all of them, here and
+                // in the commit, was most of this job's cost on a leaking BoxStation (2026-12-14).
                 int baseIndex = c * MaxGasTypes;
-                for (int gasId = 0; gasId < MaxGasTypes; gasId++)
+                for (int gasId = 0; gasId < GasTypeCount; gasId++)
                     MolesWrite[baseIndex + gasId] = MolesRead[baseIndex + gasId];
 
                 CellMetaWrite[c] = CellMeta[c];
@@ -203,7 +205,7 @@ namespace SS3D.Systems.Atmospherics.Jobs
                     continue;
 
                 int baseIndex = c * MaxGasTypes;
-                for (int gasId = 0; gasId < MaxGasTypes; gasId++)
+                for (int gasId = 0; gasId < GasTypeCount; gasId++)
                     MolesRead[baseIndex + gasId] = MolesWrite[baseIndex + gasId];
 
                 CellMeta[c] = CellMetaWrite[c];

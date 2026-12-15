@@ -288,6 +288,9 @@ namespace SS3D.Systems.StructuralDamage
             _renderers = GetComponentsInChildren<Renderer>(true);
         }
 
+        /// <summary>Finds its renderers again: a door rebuilt some in its Awake (<c>BakedBlendShapes</c>).</summary>
+        public void RefreshRenderers() => CacheRenderers();
+
         private void EnsureHissPlaying()
         {
             if (_crackedHiss == null || !isActiveAndEnabled)

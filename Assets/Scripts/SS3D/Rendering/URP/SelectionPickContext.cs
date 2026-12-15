@@ -87,6 +87,9 @@ namespace SS3D.Rendering.URP
 
         static Request? CurrentRequest;
         static readonly List<ISelectionPickSource> Sources = new();
+        // Each source's slot in Sources. A List.Contains here walked every source on every register, so a big map
+        // load slowed with each object placed (1-1.5 ms per object by the middle of BoxStation).
+        static readonly Dictionary<ISelectionPickSource, int> SourceSlots = new(ReferenceComparer<ISelectionPickSource>.Instance);
         [NotTileKeyed("4 m world cells for the cursor ray, whatever map a source is on")]
         static readonly Dictionary<Vector2Int, List<ISelectionPickSource>> ByCell = new();
         static readonly Dictionary<ISelectionPickSource, Vector2Int> SourceCells = new();
@@ -137,6 +140,7 @@ namespace SS3D.Rendering.URP
         public static void ClearAllSources()
         {
             Sources.Clear();
+            SourceSlots.Clear();
             ByCell.Clear();
             SourceCells.Clear();
             AlwaysScan.Clear();
@@ -167,9 +171,10 @@ namespace SS3D.Rendering.URP
 
         public static void RegisterSource(ISelectionPickSource source)
         {
-            if (source == null || Sources.Contains(source))
+            if (source == null || SourceSlots.ContainsKey(source))
                 return;
 
+            SourceSlots[source] = Sources.Count;
             Sources.Add(source);
             Vector3 center = source.PickWorldCenter;
             Vector2Int cell = GetPickCell(center);
@@ -190,7 +195,20 @@ namespace SS3D.Rendering.URP
             if (source == null)
                 return;
 
-            Sources.Remove(source);
+            if (SourceSlots.Remove(source, out int slot))
+            {
+                // Swap the last source into the gap: the walk's order doesn't matter, and the remove stays O(1).
+                int last = Sources.Count - 1;
+                if (slot != last)
+                {
+                    ISelectionPickSource moved = Sources[last];
+                    Sources[slot] = moved;
+                    SourceSlots[moved] = slot;
+                }
+
+                Sources.RemoveAt(last);
+            }
+
             AlwaysScan.Remove(source);
             Movable.Remove(source);
             if (SourceCells.TryGetValue(source, out Vector2Int cell))

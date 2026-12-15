@@ -131,6 +131,33 @@ namespace EditorTests
             Object.DestroyImmediate(mesh);
         }
 
+        // A skinned pick draw takes its colour from a global the pick pass sets: a block left on the renderer took every
+        // firelock and airlock panel on BoxStation off the SRP Batcher (2026-12-14).
+        [Test]
+        public void Selectable_SkinnedRenderer_CollectPickDrawsWithoutPermanentSelectionMpb()
+        {
+            Mesh mesh = new Mesh { name = "SkinnedPickMesh" };
+            mesh.vertices = new[] { Vector3.zero, Vector3.right, Vector3.up };
+            mesh.triangles = new[] { 0, 1, 2 };
+            mesh.RecalculateBounds();
+
+            GameObject go = new GameObject("SelectableFirelock");
+            instantiated.Add(go);
+            SkinnedMeshRenderer renderer = go.AddComponent<SkinnedMeshRenderer>();
+            renderer.sharedMesh = mesh;
+
+            SelectionSubSystem system = new SelectionSubSystem();
+            Selectable selectable = go.AddComponent<Selectable>();
+            selectable.SelectionColor = system.RegisterSelectable(selectable);
+
+            selectable.CollectPickDraws(new List<SelectionPickContext.PickDraw>());
+
+            var block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block);
+            Assert.IsTrue(block.isEmpty, "SkinnedMeshRenderer must not keep a permanent selection MPB");
+            Object.DestroyImmediate(mesh);
+        }
+
         sealed class StubMeshResolver : IMeshAndDirectionResolver
         {
             readonly Mesh _mesh;

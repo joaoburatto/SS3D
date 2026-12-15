@@ -8,6 +8,7 @@ using SS3D.Interactions;
 using SS3D.Interactions.Interfaces;
 using SS3D.Systems.Area;
 using SS3D.Systems.Atmospherics;
+using SS3D.Systems.Atmospherics.Jobs;
 using SS3D.Systems.Atmospherics.Pipes;
 using SS3D.Systems.Audio;
 using SS3D.Systems.Entities;
@@ -15,6 +16,7 @@ using SS3D.Systems.Entities.Humanoid;
 using SS3D.Systems.Examine;
 using SS3D.Systems.Selection;
 using SS3D.Systems.Tile;
+using Unity.Collections;
 using UnityEngine;
 using AudioType = SS3D.Systems.Audio.AudioType;
 
@@ -80,6 +82,15 @@ namespace SS3D.Systems.Furniture.FireSafety
 
         /// <summary>Server: when the last holder let go (<see cref="ReleaseGraceSeconds"/>).</summary>
         private float _releasedAt = float.NegativeInfinity;
+
+        /// <summary>Server: the atmos cells beside it, -1 where there is none, found once per simulation.</summary>
+        private readonly int[] _sideCells = { -1, -1, -1, -1 };
+        private AtmosSimulation _sideCellsOf;
+
+        /// <summary>Server: air moved beside it since it last read the air, or it never has.</summary>
+        private bool _stirred = true;
+        private bool _airDangerous;
+        private bool _airReadShut;
 
         /// <summary>Out of the way: the doorway is open as far as this shutter goes.</summary>
         public bool IsOpen => !_shut.Value;
@@ -206,7 +217,11 @@ namespace SS3D.Systems.Furniture.FireSafety
 
         private void ServerTick()
         {
-            if (!IsServerInitialized || ++_ticks < PollTicks)
+            if (!IsServerInitialized)
+                return;
+
+            _stirred |= SidesStirred();
+            if (++_ticks < PollTicks)
                 return;
 
             _ticks = 0;
@@ -237,18 +252,61 @@ namespace SS3D.Systems.Furniture.FireSafety
             if (!SubSystems.TryGet(out AtmosSubSystem atmos) || atmos.Simulation == null)
                 return false;
 
-            TileCoord tile = Tile;
-            // Not its own tile: a shut firelock traps a little of the bad air in there, which would hold it shut for good.
-            foreach (Vector2Int side in Sides)
-            {
-                if (AirHazard.TileIsDangerous(atmos.Simulation, new TileCoord(tile.MapId, tile.Grid + side), withMargin: _shut.Value))
-                    return true;
-            }
-
             IReadOnlyList<FireAlarmController> alarms = SceneRegistry<FireAlarmController>.All;
             for (int i = 0; i < alarms.Count; i++)
             {
                 if (alarms[i].IsRinging && alarms[i].ServerTryGetArea(out AreaId area) && Borders(area))
+                    return true;
+            }
+
+            // The air is read again only once it moved, or when shutting changed the margin: BoxStation's 228 firelocks
+            // reading still air cost a millisecond every atmos tick (2026-12-14).
+            if (_stirred || _airReadShut != _shut.Value)
+            {
+                _stirred = false;
+                _airReadShut = _shut.Value;
+                _airDangerous = AirBesideIsDangerous(atmos.Simulation);
+            }
+
+            return _airDangerous;
+        }
+
+        private bool AirBesideIsDangerous(AtmosSimulation simulation)
+        {
+            TileCoord tile = Tile;
+            // Not its own tile: a shut firelock traps a little of the bad air in there, which would hold it shut for good.
+            foreach (Vector2Int side in Sides)
+            {
+                if (AirHazard.TileIsDangerous(simulation, new TileCoord(tile.MapId, tile.Grid + side), withMargin: _shut.Value))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Whether air moved beside it this tick. Gas only moves in a tick that leaves its cell Active, and a cell stays
+        /// simulated (Active, then Semiactive) for a tick after its last move, so checking every tick misses none.
+        /// </summary>
+        private bool SidesStirred()
+        {
+            if (!SubSystems.TryGet(out AtmosSubSystem atmos) || atmos.Simulation == null)
+                return true;
+
+            AtmosSimulation simulation = atmos.Simulation;
+            if (_sideCellsOf != simulation)
+            {
+                _sideCellsOf = simulation;
+                TileCoord tile = Tile;
+                for (int i = 0; i < Sides.Length; i++)
+                    _sideCells[i] = simulation.TryGetCellIndex(new TileCoord(tile.MapId, tile.Grid + Sides[i]), out int cell) ? cell : -1;
+                return true;
+            }
+
+            NativeArray<AtmosCellMeta>.ReadOnly meta = simulation.CellMeta;
+            for (int i = 0; i < _sideCells.Length; i++)
+            {
+                if (_sideCells[i] >= 0 && meta[_sideCells[i]].IsSimulated)
                     return true;
             }
 
@@ -308,12 +366,9 @@ namespace SS3D.Systems.Furniture.FireSafety
 
             if (_animator != null)
             {
-                if (!snap)
-                {
-                    _motion ??= new AirlockPanelMotion(this, _animator);
-                    _motion.Begin();
-                }
-
+                // Woken for the move, or for the frames the first show takes to pose it; at rest it sleeps.
+                _motion ??= new AirlockPanelMotion(this, _animator);
+                _motion.Show(moved: !snap);
                 _animator.Play(shut ? ShutState : OpenState, 0, snap ? 1f : 0f);
             }
 

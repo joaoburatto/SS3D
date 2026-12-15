@@ -399,6 +399,10 @@ namespace SS3D.Systems.Electricity
 
             _apcByConsumer.Clear();
             _areaScopedConsumers.Clear();
+            for (int i = 0; _circuits != null && i < _circuits.Count; i++)
+            {
+                _circuits[i].RecheckConsumers();
+            }
 
             if (!SubSystems.TryGet(out AreaSubSystem areaSubSystem))
             {

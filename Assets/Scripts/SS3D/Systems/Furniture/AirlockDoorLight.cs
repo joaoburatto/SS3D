@@ -1,12 +1,16 @@
 using System.Collections.Generic;
+using SS3D.Systems.Electricity;
 using UnityEngine;
 
 namespace SS3D.Systems.Furniture
 {
     /// <summary>
     /// Paints an airlock's door light, for <see cref="AirLockOpener.SetDoorLightColor"/>: tints the light's material slot
-    /// on each renderer through a property block (no material copies), and on a skinned door with an indicator panel sets
-    /// its blend shapes 1 and 2 (green while opening, red while closing, both off otherwise). Presentation only.
+    /// on each renderer in that renderer's own copy of it (<see cref="OwnMaterials"/>: the door's <see cref="DoorwayClip"/>
+    /// copy on the leaves, so no extra material), and on a door with indicator panels sets their blend shapes 1 and 2
+    /// (green while opening, red while closing, both off otherwise): on the plain copies the door made of them
+    /// (<see cref="BakedBlendShapes"/>), or on a skinned part that stayed skinned. Not a property block: every door paints its
+    /// idle light at start, and the block took all its leaves off the SRP Batcher (BoxStation, 2026-12-14). Presentation only.
     /// </summary>
     public sealed class AirlockDoorLight
     {
@@ -15,17 +19,19 @@ namespace SS3D.Systems.Furniture
 
         private readonly IReadOnlyList<Renderer> _renderers;
         private readonly IReadOnlyList<SkinnedMeshRenderer> _skinned;
+        private readonly IReadOnlyList<BakedBlendShapes> _baked;
         private readonly int _materialIndex;
         private readonly List<Material> _sharedMaterialsScratch = new(4);
-        private MaterialPropertyBlock _block;
         private int _colorPropertyId;
         private bool _resolved;
         private bool _hasSlot;
 
-        public AirlockDoorLight(IReadOnlyList<Renderer> renderers, IReadOnlyList<SkinnedMeshRenderer> skinned, int materialIndex)
+        public AirlockDoorLight(IReadOnlyList<Renderer> renderers, IReadOnlyList<SkinnedMeshRenderer> skinned,
+            IReadOnlyList<BakedBlendShapes> baked, int materialIndex)
         {
             _renderers = renderers;
             _skinned = skinned;
+            _baked = baked;
             _materialIndex = materialIndex;
         }
 
@@ -36,19 +42,25 @@ namespace SS3D.Systems.Furniture
                 Resolve();
                 if (_hasSlot && _colorPropertyId != 0)
                 {
-                    _block ??= new MaterialPropertyBlock();
                     for (int i = 0; i < _renderers.Count; i++)
                     {
-                        Renderer renderer = _renderers[i];
-                        if (renderer == null)
+                        Material light = OwnMaterials.Slot(_renderers[i], _materialIndex);
+                        if (light != null)
                         {
-                            continue;
+                            light.SetColor(_colorPropertyId, color);
                         }
-
-                        renderer.GetPropertyBlock(_block, _materialIndex);
-                        _block.SetColor(_colorPropertyId, color);
-                        renderer.SetPropertyBlock(_block, _materialIndex);
                     }
+                }
+            }
+
+            float opening = color == AirLockOpener.DoorLightOpeningColor ? 100f : 0f;
+            float closing = color == AirLockOpener.DoorLightClosingColor ? 100f : 0f;
+            if (_baked != null)
+            {
+                for (int i = 0; i < _baked.Count; i++)
+                {
+                    _baked[i].SetWeight(1, opening);
+                    _baked[i].SetWeight(2, closing);
                 }
             }
 
@@ -57,8 +69,6 @@ namespace SS3D.Systems.Furniture
                 return;
             }
 
-            float opening = color == AirLockOpener.DoorLightOpeningColor ? 100f : 0f;
-            float closing = color == AirLockOpener.DoorLightClosingColor ? 100f : 0f;
             for (int i = 0; i < _skinned.Count; i++)
             {
                 SkinnedMeshRenderer skinnedRenderer = _skinned[i];
