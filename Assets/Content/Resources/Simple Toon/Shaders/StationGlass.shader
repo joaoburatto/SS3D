@@ -73,7 +73,10 @@ Shader "SS3D/Station Glass"
         Pass
         {
             Name "Transmit"
-            Tags { "LightMode" = "SRPDefaultUnlit" }
+            // Not drawn by URP's transparent pass: StationGlassFeature draws every pane's Transmit in one sweep just
+            // before it, so the sorted panes don't switch between the two passes one pane at a time (557 SetPass
+            // calls with BoxStation's glass airlocks in view, 2026-12-14). The stencil below makes the order safe.
+            Tags { "LightMode" = "StationGlassTransmit" }
 
             Blend DstColor Zero
             ZWrite Off
@@ -82,7 +85,7 @@ Shader "SS3D/Station Glass"
 
             // One glass layer per pixel: bits 0-1 count the layers drawn. This pass draws on 0 and
             // makes it 1; Surface then draws on that 1 and makes it 2, so a second pane over the
-            // same pixel skips both passes, in whichever order URP runs them.
+            // same pixel skips both passes, whether a pane's passes run together or in two sweeps.
             // A material with _GlassStencilComp Always (vessel glass) draws whatever the count and leaves it.
             Stencil
             {

@@ -22,7 +22,7 @@ namespace SS3D.Systems.Electricity
             public Renderer Renderer;
             public int MaterialIndex;
             public Color PoweredColor;
-            /// <summary>Determined from the target shared material once — used for MPB updates.</summary>
+            /// <summary>Determined from the target shared material once: the colour the indicator's own copy gets.</summary>
             [NonSerialized]
             public int ColorPropertyId;
         }
@@ -40,15 +40,11 @@ namespace SS3D.Systems.Electricity
         private bool _hasAppliedPowered;
         private bool _lastShownPowered;
 
-        private MaterialPropertyBlock _panelPropertyBlock;
-
         private void Awake()
         {
             _consumer = ResolveConsumer();
 
-            // Unity disallows `new MaterialPropertyBlock()` in instance field initializers.
             _emissiveSlots = new EmissiveMaterialSlots();
-            _panelPropertyBlock = new MaterialPropertyBlock();
         }
 
         private void Start()
@@ -133,7 +129,8 @@ namespace SS3D.Systems.Electricity
                     continue;
                 }
 
-                Material targetMaterial = sharedMaterials[slot.MaterialIndex];
+                // The material's own colour is the powered one, not a copy's this already darkened.
+                Material targetMaterial = OwnMaterials.Original(slot.Renderer, slot.MaterialIndex, sharedMaterials[slot.MaterialIndex]);
                 if (targetMaterial == null)
                 {
                     continue;
@@ -142,7 +139,7 @@ namespace SS3D.Systems.Electricity
                 // Material.color is the visible base-color alias for the shader in use.
                 slot.PoweredColor = targetMaterial.color;
 
-                // Pick a color property that exists on the targeted shader; use MPB so we don't instantiate materials.
+                // Pick a color property that exists on the targeted shader; the indicator's own copy gets it (OwnMaterials).
                 if (targetMaterial.HasProperty(BaseColorId))
                 {
                     slot.ColorPropertyId = BaseColorId;
@@ -260,9 +257,18 @@ namespace SS3D.Systems.Electricity
                     continue;
                 }
 
-                slot.Renderer.GetPropertyBlock(_panelPropertyBlock, slot.MaterialIndex);
-                _panelPropertyBlock.SetColor(slot.ColorPropertyId, powered ? slot.PoweredColor : Color.black);
-                slot.Renderer.SetPropertyBlock(_panelPropertyBlock, slot.MaterialIndex);
+                // Powered is the material's own colour: no copy until the indicator first goes dark. Not a property
+                // block, which would take the panel off the SRP Batcher (every airlock on BoxStation, 2026-12-14).
+                if (powered && !OwnMaterials.Has(slot.Renderer, slot.MaterialIndex))
+                {
+                    continue;
+                }
+
+                Material material = OwnMaterials.Slot(slot.Renderer, slot.MaterialIndex);
+                if (material != null)
+                {
+                    material.SetColor(slot.ColorPropertyId, powered ? slot.PoweredColor : Color.black);
+                }
             }
         }
 

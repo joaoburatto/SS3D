@@ -34,6 +34,10 @@ namespace SS3D.Systems.Furniture
             _still.receiveShadows = skin.receiveShadows;
             _still.lightProbeUsage = skin.lightProbeUsage;
             _still.reflectionProbeUsage = skin.reflectionProbeUsage;
+            DoorwayClip clip = skin.GetComponentInParent<DoorwayClip>(true);
+            if (clip != null)
+                clip.ClipCopy(skin, _still);
+
             Move();
         }
 

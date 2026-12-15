@@ -51,8 +51,9 @@ namespace SS3D.Systems.Furniture
 
         /// <summary>
         /// This door's copy of each material it clips, which holds its box: the leaves' <c>*Doorway</c> materials and
-        /// what rides them. Copies rather than property blocks: the door light, the power visual and the damage tint
-        /// already own the leaves' blocks, and the damage overlay's block is <c>SteelWallDamageVfx</c>'s.
+        /// what rides them. Copies rather than property blocks, which would take the leaves off the SRP Batcher; the door
+        /// light and the power visual write their colours into these same copies (<c>OwnMaterials</c>), and only the
+        /// damage tint (while damaged) and the damage overlay (<c>SteelWallDamageVfx</c>) use blocks.
         /// </summary>
         private readonly Dictionary<Material, Material> _copyOf = new();
 
@@ -72,10 +73,23 @@ namespace SS3D.Systems.Furniture
         public bool Clips(Renderer renderer) => System.Array.IndexOf(_renderers, renderer) >= 0;
 
         /// <summary>
+        /// Clips <paramref name="copy"/> as well where it clips <paramref name="part"/>: a second renderer standing in for that
+        /// part (<see cref="RestingSkin"/>), added before <see cref="Start"/>.
+        /// </summary>
+        public void ClipCopy(Renderer part, Renderer copy)
+        {
+            if (Clips(part) && !Clips(copy))
+            {
+                System.Array.Resize(ref _renderers, _renderers.Length + 1);
+                _renderers[^1] = copy;
+            }
+        }
+
+        /// <summary>
         /// This door's copy of <paramref name="shared"/>, holding its box: draw something that rides a leaf (a damage
         /// overlay) with it, and it ends at the doorway with the leaf. Its shader must clip on <c>_DoorwayClipRow0..2</c>
         /// with or without the keyword (all zero keeps everything; see <c>SteelWallDamage.shader</c>). The same copy comes
-        /// back for the same material, and goes with the door.
+        /// back for the same material, or for that copy itself, and goes with the door.
         /// </summary>
         public Material OwnCopy(Material shared)
         {
@@ -84,6 +98,7 @@ namespace SS3D.Systems.Furniture
                 return null;
             }
 
+            shared = OriginalOf(shared);
             if (_copyOf.TryGetValue(shared, out Material copy))
             {
                 return copy;
@@ -100,6 +115,20 @@ namespace SS3D.Systems.Furniture
             }
 
             return copy;
+        }
+
+        /// <summary>The material <paramref name="material"/> is this door's copy of; itself when it is no copy of this door's.</summary>
+        public Material OriginalOf(Material material)
+        {
+            foreach (KeyValuePair<Material, Material> pair in _copyOf)
+            {
+                if (pair.Value == material)
+                {
+                    return pair.Key;
+                }
+            }
+
+            return material;
         }
 
         /// <summary>

@@ -1,7 +1,9 @@
 using NUnit.Framework;
+using SS3D.Rendering.URP;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace EditorTests
 {
@@ -48,12 +50,34 @@ namespace EditorTests
             Assert.That(shader.isSupported, Is.True);
             Assert.That(ShaderUtil.GetShaderMessageCount(shader), Is.Zero);
 
-            // The multiply must land first, or the surface's glints would be tinted by it.
+            // The multiply must land first, or the surface's glints would be tinted by it: StationGlassFeature
+            // draws every pane's Transmit in one sweep before the transparent pass draws the Surfaces.
             // Compare tag ids, as URP does: tag names are interned, so .name returns whichever spelling
             // registered first (seen as "SRPDEFAULTUNLIT").
             ShaderTagId lightMode = new("LightMode");
-            Assert.That(shader.FindPassTagValue(0, lightMode), Is.EqualTo(new ShaderTagId("SRPDefaultUnlit")));
+            Assert.That(shader.FindPassTagValue(0, lightMode), Is.EqualTo(new ShaderTagId(StationGlassFeature.TransmitLightMode)));
             Assert.That(shader.FindPassTagValue(1, lightMode), Is.EqualTo(new ShaderTagId("UniversalForward")));
+        }
+
+        [Test]
+        public void StationRenderer_DrawsTheGlassTransmitSweep()
+        {
+            // Nothing else draws the Transmit pass: without the feature, glass loses its tint and dimming.
+            UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(
+                "Assets/Settings/URP/SS3D_ForwardPlusRenderer.asset");
+
+            Assert.That(renderer, Is.Not.Null);
+            StationGlassFeature feature = null;
+            foreach (ScriptableRendererFeature candidate in renderer.rendererFeatures)
+            {
+                if (candidate is StationGlassFeature glass)
+                {
+                    feature = glass;
+                }
+            }
+
+            Assert.That(feature, Is.Not.Null, "SS3D_ForwardPlusRenderer has no StationGlassFeature");
+            Assert.That(feature.isActive, Is.True);
         }
 
         [Test]

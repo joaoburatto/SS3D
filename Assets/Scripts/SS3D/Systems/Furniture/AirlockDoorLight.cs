@@ -1,13 +1,16 @@
 using System.Collections.Generic;
+using SS3D.Systems.Electricity;
 using UnityEngine;
 
 namespace SS3D.Systems.Furniture
 {
     /// <summary>
     /// Paints an airlock's door light, for <see cref="AirLockOpener.SetDoorLightColor"/>: tints the light's material slot
-    /// on each renderer through a property block (no material copies), and on a skinned door with an indicator panel sets
-    /// its blend shapes 1 and 2 (green while opening, red while closing, both off otherwise). A panel of its own, with no
-    /// bones, is a plain mesh while both are off (<see cref="RestingSkin"/>). Presentation only.
+    /// on each renderer in that renderer's own copy of it (<see cref="OwnMaterials"/>: the door's <see cref="DoorwayClip"/>
+    /// copy on the leaves, so no extra material), and on a skinned door with an indicator panel sets its blend shapes 1 and
+    /// 2 (green while opening, red while closing, both off otherwise). A panel of its own, with no bones, is a plain mesh
+    /// while both are off (<see cref="RestingSkin"/>). Not a property block: every door paints its idle light at start, and
+    /// the block took all its leaves off the SRP Batcher (BoxStation, 2026-12-14). Presentation only.
     /// </summary>
     public sealed class AirlockDoorLight
     {
@@ -19,7 +22,6 @@ namespace SS3D.Systems.Furniture
         private readonly List<RestingSkin> _panels = new();
         private readonly int _materialIndex;
         private readonly List<Material> _sharedMaterialsScratch = new(4);
-        private MaterialPropertyBlock _block;
         private int _colorPropertyId;
         private bool _resolved;
         private bool _hasSlot;
@@ -49,18 +51,13 @@ namespace SS3D.Systems.Furniture
                 Resolve();
                 if (_hasSlot && _colorPropertyId != 0)
                 {
-                    _block ??= new MaterialPropertyBlock();
                     for (int i = 0; i < _renderers.Count; i++)
                     {
-                        Renderer renderer = _renderers[i];
-                        if (renderer == null)
+                        Material light = OwnMaterials.Slot(_renderers[i], _materialIndex);
+                        if (light != null)
                         {
-                            continue;
+                            light.SetColor(_colorPropertyId, color);
                         }
-
-                        renderer.GetPropertyBlock(_block, _materialIndex);
-                        _block.SetColor(_colorPropertyId, color);
-                        renderer.SetPropertyBlock(_block, _materialIndex);
                     }
                 }
             }
