@@ -396,12 +396,20 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             return AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(asset.PrefabAsset.Id));
         }
 
-        // A tile object, or a prefab some tile object places, dragged onto the box.
-        private static TileObjectSo Dropped(Rect box)
+        // A tile object, or a prefab some tile object places, dropped on the box.
+        private static TileObjectSo Dropped(Rect box) => DragOver(box, out TileObjectSo dropped) ? dropped : null;
+
+        /// <summary>
+        /// Whether a tile object, or a prefab some tile object places, is dragged over <paramref name="box"/>; the drag
+        /// then shows a link. <paramref name="dropped"/> is set once it lands there.
+        /// </summary>
+        public static bool DragOver(Rect box, out TileObjectSo dropped)
         {
+            dropped = null;
             Event current = Event.current;
-            if ((current.type != EventType.DragUpdated && current.type != EventType.DragPerform) || !box.Contains(current.mousePosition))
-                return null;
+            EventType type = current.type;
+            if ((type != EventType.DragUpdated && type != EventType.DragPerform) || !box.Contains(current.mousePosition))
+                return false;
 
             TileObjectSo asset = null;
             foreach (Object dragged in DragAndDrop.objectReferences)
@@ -412,15 +420,19 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             }
 
             if (asset == null)
-                return null;
+                return false;
 
+            // Use() turns the event's type to Used, so a drop is told by the type read before it: checked after, no drop
+            // ever landed (2026-12-15).
             DragAndDrop.visualMode = DragAndDropVisualMode.Link;
             current.Use();
-            if (current.type != EventType.DragPerform)
-                return null;
+            if (type == EventType.DragPerform)
+            {
+                DragAndDrop.AcceptDrag();
+                dropped = asset;
+            }
 
-            DragAndDrop.AcceptDrag();
-            return asset;
+            return true;
         }
 
         private static TileObjectSo AsTileObject(Object dragged)

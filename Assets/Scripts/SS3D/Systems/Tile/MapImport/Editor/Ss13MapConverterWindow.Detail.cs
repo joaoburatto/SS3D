@@ -8,10 +8,16 @@ namespace SS3D.Systems.Tile.MapImport.Editor
     /// <summary>
     /// The picked type's panel: what it is in the map, its SS13 sprite beside the SS3D object it becomes, and the table
     /// row that converts it (<see cref="Ss13RowForm"/>). A folder picked in the tree shows <see cref="Ss13FolderPanel"/>.
+    /// Under it, <see cref="Ss13AssetGrid"/>: every tile object, searched and rendered, to drag onto a type.
     /// </summary>
     public sealed partial class Ss13MapConverterWindow
     {
         private const int CoveredShown = 12;
+
+        private readonly Ss13AssetGrid _grid = new();
+
+        [SerializeField]
+        private float _gridHeight = 320f;
 
         private Ss13TypeCount _selected;
         private Vector2 _detailScroll;
@@ -19,16 +25,23 @@ namespace SS3D.Systems.Tile.MapImport.Editor
 
         private SerializedObject TableObject => _table == null ? null : _tableObject ??= new SerializedObject(_table);
 
+        // The inspector over the asset grid, whose cells drag onto the types in the list.
         private void DrawSelected()
         {
-            _detailScroll = EditorGUILayout.BeginScrollView(_detailScroll, Ss13ConverterTheme.PadBox, GUILayout.Width(_detailWidth));
+            EditorGUILayout.BeginVertical(GUILayout.Width(_detailWidth));
+            _detailScroll = EditorGUILayout.BeginScrollView(_detailScroll, Ss13ConverterTheme.PadBox);
             if (_selected != null)
                 DrawType(_selected);
             else if (_folderMode && _folders.Selected != null)
                 Ss13FolderPanel.Draw(_folders.Selected, _table, TableObject, _preview, _sourceRoot, Select, Rematch, InnerWidth);
             else
-                Ss13TableOverview.Draw(_table, _conversion, _byEntry.Keys.Select(entry => entry.RowIndex));
+                Ss13TableOverview.Draw(_table, _conversion, _tally.ByEntry.Keys.Select(entry => entry.RowIndex));
             EditorGUILayout.EndScrollView();
+
+            _gridHeight = Ss13Splitter.DrawAcross(_gridHeight, position.height - 260f);
+            TileObjectSo current = _selected == null ? null : RowOf(_selected)?.target;
+            _grid.Draw(_preview, Ss13MatchRun.DualGrid(_table), current, _detailWidth, _gridHeight);
+            EditorGUILayout.EndVertical();
         }
 
         // The inspector's room inside its padding and scroll bar.
@@ -184,7 +197,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
         // The other types the picked type's row converts, so an edit to a prefix row shows what else it changes.
         private void DrawCovered(Ss13TypeCount type)
         {
-            if (!_byEntry.TryGetValue(type.Entry, out List<Ss13TypeCount> covered) || covered.Count <= 1)
+            if (!_tally.ByEntry.TryGetValue(type.Entry, out List<Ss13TypeCount> covered) || covered.Count <= 1)
                 return;
 
             Ss13ConverterTheme.Header($"Same row: {covered.Count} types", $"{covered.Sum(t => t.Count):N0} atoms in all");
