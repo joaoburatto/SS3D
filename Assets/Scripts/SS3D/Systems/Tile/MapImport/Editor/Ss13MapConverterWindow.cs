@@ -93,6 +93,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
         {
             if (Event.current.type == EventType.MouseMove)
                 Repaint();
+            _grid.BeginEvent();
             Ss13ConverterTheme.Fill(new Rect(0, 0, position.width, position.height), Ss13ConverterTheme.Plate);
             _sourceRoot = _census == null ? null : Ss13MapConversions.SourceRootOf(_conversion, _readPath);
             DrawToolbar();
@@ -285,7 +286,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
                 return;
             _config = BuildConfig();
             _census.Match(new Ss13TypeMapper(_config));
-            CountGroups();
+            _tally.Count(_census.Types);
             _tableObject?.Update();
             StoreConversion();
 

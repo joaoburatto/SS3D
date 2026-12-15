@@ -9,7 +9,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
     /// <summary>
     /// The summary bar (its status chips filter), the filter column (DMM layers, conversion phases and which phases are
     /// written) and the type list, paged (<see cref="Ss13PagedList"/>) or as a folder tree (<see cref="Ss13FolderList"/>).
-    /// The arrow keys move the pick through the list. Every count is taken once per re-match (<see cref="CountGroups"/>),
+    /// The arrow keys move the pick through the list. Every count is taken once per re-match (<see cref="Ss13CensusTally"/>),
     /// not on each GUI event: BoxStation has 2,400 types.
     /// </summary>
     public sealed partial class Ss13MapConverterWindow
@@ -20,12 +20,8 @@ namespace SS3D.Systems.Tile.MapImport.Editor
         private static readonly DmmLayer[] AllLayers = (DmmLayer[])Enum.GetValues(typeof(DmmLayer));
 
         private readonly List<Ss13TypeCount> _visible = new();
-        private readonly Dictionary<DmmLayer, Ss13GroupCount> _byLayer = new();
-        private readonly Dictionary<ConversionPhase, Ss13GroupCount> _byPhase = new();
-        private readonly Dictionary<CensusStatus, Ss13GroupCount> _byStatus = new();
-        private readonly Dictionary<Ss13TypeMapEntry, List<Ss13TypeCount>> _byEntry = new();
+        private readonly Ss13CensusTally _tally = new();
         private readonly Ss13PagedList _pages = new();
-        private Ss13GroupCount _all = new();
         private Ss13GroupCount _visibleCount = new();
         private bool _visibleDirty = true;
         private string _search = string.Empty;
@@ -41,46 +37,6 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             _visibleDirty = true;
             _pages.Reset();
         }
-
-        /// <summary>Atom and type counts per DMM layer, phase, status and table entry, after a (re-)match.</summary>
-        private void CountGroups()
-        {
-            _byLayer.Clear();
-            _byPhase.Clear();
-            _byStatus.Clear();
-            _byEntry.Clear();
-            _all = new Ss13GroupCount();
-            foreach (Ss13TypeCount type in _census.Types)
-            {
-                _all.Add(type);
-                Group(_byLayer, type.Layer).Add(type);
-                Group(_byPhase, type.Phase).Add(type);
-                Group(_byStatus, type.Status).Add(type);
-                if (type.Entry == null)
-                    continue;
-                if (!_byEntry.TryGetValue(type.Entry, out List<Ss13TypeCount> covered))
-                {
-                    covered = new List<Ss13TypeCount>();
-                    _byEntry[type.Entry] = covered;
-                }
-
-                covered.Add(type);
-            }
-        }
-
-        private static Ss13GroupCount Group<TKey>(Dictionary<TKey, Ss13GroupCount> groups, TKey key)
-        {
-            if (!groups.TryGetValue(key, out Ss13GroupCount group))
-            {
-                group = new Ss13GroupCount();
-                groups[key] = group;
-            }
-
-            return group;
-        }
-
-        private static Ss13GroupCount CountOf<TKey>(Dictionary<TKey, Ss13GroupCount> groups, TKey key) =>
-            groups.TryGetValue(key, out Ss13GroupCount group) ? group : Ss13GroupCount.Empty;
 
         private void DrawSummary()
         {
@@ -102,11 +58,11 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             GUILayout.FlexibleSpace();
             foreach (CensusStatus status in Ss13ConverterTheme.AllStatuses)
             {
-                int atoms = _all.AtomsIn(status);
+                int atoms = _tally.All.AtomsIn(status);
                 Rect chip = Ss13ConverterTheme.Chip($"{status} {atoms:N0}", Ss13ConverterTheme.ColorOf(status));
                 if (_statusFilter == status)
                     Ss13ConverterTheme.Outline(chip, Ss13ConverterTheme.Active);
-                string tip = $"{CountOf(_byStatus, status).Types:N0} types. Click to show only these.";
+                string tip = $"{_tally.Status(status).Types:N0} types. Click to show only these.";
                 if (GUI.Button(chip, new GUIContent(string.Empty, tip), GUIStyle.none))
                 {
                     _statusFilter = _statusFilter == status ? null : status;
@@ -119,7 +75,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             EditorGUILayout.EndHorizontal();
             GUILayout.Space(3);
             Rect meter = GUILayoutUtility.GetRect(10f, 6f, GUILayout.ExpandWidth(true), GUILayout.Height(6f));
-            Ss13ConverterTheme.Meter(meter, _all.Atoms, _all.AtomsIn);
+            Ss13ConverterTheme.Meter(meter, _tally.All.Atoms, _tally.All.AtomsIn);
             EditorGUILayout.EndVertical();
         }
 
@@ -142,7 +98,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             EditorGUILayout.EndHorizontal();
             foreach (DmmLayer layer in AllLayers)
             {
-                Ss13GroupCount group = CountOf(_byLayer, layer);
+                Ss13GroupCount group = _tally.Layer(layer);
                 if (group.Types > 0 && FilterRow(_layerFilter == layer, layer.ToString(), group, Ss13ConverterTheme.ColorOf(layer), null, out _))
                     _layerFilter = _layerFilter == layer ? null : layer;
             }
@@ -151,7 +107,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             foreach (ConversionPhase phase in AllPhases)
             {
                 bool write = _writePhases.Contains(phase);
-                if (FilterRow(_phaseFilter == phase, $"{(int)phase} {phase}", CountOf(_byPhase, phase), Ss13ConverterTheme.ColorOf(phase), write,
+                if (FilterRow(_phaseFilter == phase, $"{(int)phase} {phase}", _tally.Phase(phase), Ss13ConverterTheme.ColorOf(phase), write,
                         out bool tick))
                     _phaseFilter = _phaseFilter == phase ? null : phase;
                 if (!tick)
@@ -245,6 +201,19 @@ namespace SS3D.Systems.Tile.MapImport.Editor
         /// <param name="label">What the row reads; the type's full label when null.</param>
         private void DrawTypeRow(Rect rect, Ss13TypeCount type, int index, string label = null)
         {
+            // A tile object dragged from the asset grid (or the Project window) becomes the type's target. Space and areas
+            // stay skipped, and a row needs a table.
+            if (_table != null && type.Status != CensusStatus.Ignored && _grid.TakeDrop(rect, type, out TileObjectSo dropped))
+            {
+                if (dropped == null)
+                    return;
+
+                _selected = type;
+                _folders.Selected = null;
+                LinkTarget(type, dropped);
+                GUIUtility.ExitGUI();
+            }
+
             if (Event.current.type == EventType.MouseDown && rect.Contains(Event.current.mousePosition) &&
                 !ShiftClickPath(Ss13TypeRowView.LabelRect(rect), type, label ?? type.Label))
             {
@@ -257,6 +226,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             }
 
             Ss13TypeRowView.Draw(rect, type, label, type == _selected, index, _preview, _sourceRoot);
+            _grid.OutlineDrop(rect, type);
         }
 
         // A shift-click on a path segment opens that folder of the tree: /turf/simulated shows every simulated turf.

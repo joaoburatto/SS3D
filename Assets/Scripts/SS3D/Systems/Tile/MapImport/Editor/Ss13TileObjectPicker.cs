@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -219,18 +218,8 @@ namespace SS3D.Systems.Tile.MapImport.Editor
 
         private void Filter()
         {
-            _shown.Clear();
-            string[] words = _search.Trim().ToLowerInvariant().Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            foreach ((TileObjectSo asset, string folder) in Ss13MatchRun.TileObjects())
-            {
-                if (!Ss13MatchRun.Allowed(asset, _dualGrid))
-                    continue;
-                string text = (folder + " " + asset.name).ToLowerInvariant();
-                if (words.All(w => text.Contains(w)))
-                    _shown.Add((asset, folder));
-            }
-
-            _cursor = _shown.Count > 0 && words.Length > 0 ? 0 : -1;
+            Ss13AssetGrid.Search(_search, _dualGrid, _shown);
+            _cursor = _shown.Count > 0 && _search.Trim().Length > 0 ? 0 : -1;
         }
     }
 }
