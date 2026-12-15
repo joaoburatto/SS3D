@@ -29,9 +29,6 @@ namespace SS3D.Systems.Furniture.FireSafety
         /// <summary>Atmos ticks between fire checks (1 s).</summary>
         private const int PollTicks = 5;
 
-        /// <summary>Fire checks between rebuilds of the list of tiles watched, so a repainted area is picked up.</summary>
-        private const int ChecksPerTileList = 15;
-
         /// <summary>Seconds a reset alarm ignores a fire that's still burning, or it couldn't be silenced at all.</summary>
         private const float ResetGraceSeconds = 10f;
 
@@ -48,13 +45,10 @@ namespace SS3D.Systems.Furniture.FireSafety
 
         private readonly SyncVar<bool> _ringing = new();
 
-        private readonly List<TileCoord> _areaTiles = new();
-
         private PlacedTileObject _tileObject;
         private EmissiveMaterialSlots _emissiveSlots;
         private SleepingUpdate _flashing;
         private int _ticks;
-        private int _checks;
         private float _quietUntil;
 
         /// <summary>
@@ -102,7 +96,6 @@ namespace SS3D.Systems.Furniture.FireSafety
             SceneRegistry<FireAlarmController>.Register(this);
             uint id = (uint)ObjectId;
             _ticks = (int)(id % PollTicks);
-            _checks = (int)(id % ChecksPerTileList);
             AtmosSubSystem.Channel.Subscribe(ServerTick);
         }
 
@@ -208,60 +201,17 @@ namespace SS3D.Systems.Furniture.FireSafety
                 return;
 
             _ticks = 0;
-            if (_areaTiles.Count == 0 || ++_checks >= ChecksPerTileList)
-            {
-                _checks = 0;
-                ListAreaTiles();
-            }
-
             if (!_ringing.Value && Time.time >= _quietUntil && IsPowered() && AreaBurns())
                 ServerSetAreaRinging(true);
         }
 
-        private bool AreaBurns()
-        {
-            if (!SubSystems.TryGet(out AtmosSubSystem atmos) || atmos.Simulation == null)
-                return false;
-
-            AtmosSimulation air = atmos.Simulation;
-            foreach (TileCoord tile in _areaTiles)
-            {
-                // The air first: what stands on a tile is slow to look up, and only matters where something burns.
-                if (air.TryGetCellIndex(tile, out int cell)
-                    && IsFire(air.BurnIntensity[cell], air.GetCellPressure(cell) > 1f ? air.CellMeta[cell].Temperature : 0f)
-                    && air.TryGetCellDebugInfo(tile, out AtmosCellDebugInfo info) && AirHazard.HasRoomAir(info.Occupancy))
-                    return true;
-            }
-
-            return false;
-        }
-
-        private void ListAreaTiles()
-        {
-            _areaTiles.Clear();
-            if (!ServerTryGetArea(out AreaId area))
-                return;
-
-            // Its own grid's tiles: a room never reaches over to another.
-            TileMap map = TileMaps.MapWithId(TileMaps.TileOf(transform).MapId);
-            if (map == null)
-                return;
-
-            foreach (TileChunk chunk in map.GetAllChunks())
-            {
-                if (!chunk.HasAnyAreaIds())
-                    continue;
-
-                for (int y = 0; y < TileChunk.ChunkSize; y++)
-                {
-                    for (int x = 0; x < TileChunk.ChunkSize; x++)
-                    {
-                        if (chunk.GetAreaId(x, y) == area.Value)
-                            _areaTiles.Add(TileCoord.At(chunk.GetWorldPosition(x, y), map.MapId));
-                    }
-                }
-            }
-        }
+        // One scan of the station per atmos tick serves every alarm (FireAreaScan); the area is looked up fresh, so a
+        // repainted area counts at once.
+        private bool AreaBurns() =>
+            SubSystems.TryGet(out AtmosSubSystem atmos) && atmos.Simulation != null
+            && SubSystems.TryGet(out TileSubSystem tiles) && tiles.QueryService != null
+            && ServerTryGetArea(out AreaId area)
+            && FireAreaScan.IsBurning(atmos.Simulation, tiles.QueryService, AtmosSubSystem.Channel.TickCount, area);
 
         private bool IsPowered() => PowerGate.IsPowered(_powerConsumer, NullConsumerPolicy.Allow);
     }
