@@ -106,9 +106,10 @@ namespace SS3D.Systems.Atmospherics.Pipes
                 return;
 
             int topologyVersion = registry.TopologyVersion;
+            // A port with no line waits for the next pipe edit, as in the base.
             if (_resolvedPortsVersion == topologyVersion
-                && registry.TryGetNetwork(_inletId, out _)
-                && registry.TryGetNetwork(_outletId, out _))
+                && (_inletId.IsNone || registry.TryGetNetwork(_inletId, out _))
+                && (_outletId.IsNone || registry.TryGetNetwork(_outletId, out _)))
             {
                 return;
             }

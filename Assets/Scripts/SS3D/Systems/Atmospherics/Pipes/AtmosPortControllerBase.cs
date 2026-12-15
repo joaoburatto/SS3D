@@ -36,6 +36,7 @@ namespace SS3D.Systems.Atmospherics.Pipes
         private PlacedTileObject _tileObject;
         private GasPipeNetworkId _networkId = GasPipeNetworkId.None;
         private int _resolvedTopologyVersion = -1;
+        private bool _offApplied;
 
         public TileCoord OriginTile =>
             _tileObject != null
@@ -179,20 +180,21 @@ namespace SS3D.Systems.Atmospherics.Pipes
         {
             ResolveConnectedNetwork();
 
-            if (!IsPowered())
+            if (!IsPowered() || !_enabled.Value)
             {
-                SetAnimatorActive(false, force: true);
-                SetPortFlowing(false, force: true);
+                // Once on the way in: forcing it every tick re-set the host's animator and both SyncVars on every
+                // unpowered device (BoxStation's 275: 0.5 ms and 12 KB of garbage a tick, 2026-12-15).
+                if (!_offApplied)
+                {
+                    _offApplied = true;
+                    SetAnimatorActive(false, force: true);
+                    SetPortFlowing(false, force: true);
+                }
+
                 return;
             }
 
-            if (!_enabled.Value)
-            {
-                SetAnimatorActive(false, force: true);
-                SetPortFlowing(false, force: true);
-                return;
-            }
-
+            _offApplied = false;
             if (!TryGetConnectedNetwork(out _))
             {
                 SetAnimatorActive(ShouldAnimateWhileIdle());
@@ -232,10 +234,11 @@ namespace SS3D.Systems.Atmospherics.Pipes
             if (!TryGetPipeContext(out TileMap map, out GasPipeNetworkRegistry registry))
                 return;
 
+            // No line found waits for the next pipe edit, which moves the version: searching every tick for BoxStation's
+            // unpiped devices cost 1.9 ms and 6 KB of garbage a tick (2026-12-15).
             int topologyVersion = registry.TopologyVersion;
-            if (!_networkId.IsNone
-                && _resolvedTopologyVersion == topologyVersion
-                && registry.TryGetNetwork(_networkId, out _))
+            if (_resolvedTopologyVersion == topologyVersion
+                && (_networkId.IsNone || registry.TryGetNetwork(_networkId, out _)))
             {
                 return;
             }
