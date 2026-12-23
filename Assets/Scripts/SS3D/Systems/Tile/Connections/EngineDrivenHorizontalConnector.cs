@@ -133,10 +133,7 @@ namespace SS3D.Systems.Tile.Connections
 
         private TileAdjacencyView GetOrCreateAdjacencyView()
         {
-            if (_adjacencyView == null)
-                _adjacencyView = GetComponent<TileAdjacencyView>();
-
-            if (_adjacencyView == null)
+            if (_adjacencyView == null && !TryGetComponent(out _adjacencyView))
                 _adjacencyView = gameObject.AddComponent<TileAdjacencyView>();
 
             return _adjacencyView;

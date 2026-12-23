@@ -45,11 +45,12 @@ namespace SS3D.Systems.Tile
         /// </summary>
         /// <param name="reportSkipped">Receives what the setup couldn't restore (the map's load report).</param>
         /// <param name="yaw">Degrees to turn the object off <paramref name="dir"/>; the spawn carries the rotation to remote clients.</param>
+        /// <param name="copy">The prefab's copy to set up, made ahead by a map load; null makes one.</param>
         public static PlacedTileObject Create(Vector3 worldPosition, Vector2Int origin, Direction dir, TileObjectSo tileObjectSo, int mapId,
-            IReadOnlyList<SavedSetupEntry> setup, Action<string> reportSkipped, float yaw = 0f, MapFrame frame = default)
+            IReadOnlyList<SavedSetupEntry> setup, Action<string> reportSkipped, float yaw = 0f, MapFrame frame = default, GameObject copy = null)
         {
             GameObject tileObjectPrefab = Assets.Get<GameObject>(tileObjectSo.PrefabAsset);
-            GameObject placedGameObject = Instantiate(tileObjectPrefab);
+            GameObject placedGameObject = copy != null ? copy : Instantiate(tileObjectPrefab);
 
             // A saved or sent turn is read back as data: never a NaN, never more than the editor allows.
             yaw = MapEditorPlacementRules.ClampYaw(yaw);
@@ -285,11 +286,8 @@ namespace SS3D.Systems.Tile
         /// </summary>
         private static void StampWorldDecalReceivers(GameObject root)
         {
-            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                renderers[i].renderingLayerMask = DecalRenderingLayers.WithWorldDecals(renderers[i].renderingLayerMask);
-            }
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+                renderer.renderingLayerMask = DecalRenderingLayers.WithWorldDecals(renderer.renderingLayerMask);
         }
 
         /// <summary>
@@ -302,7 +300,7 @@ namespace SS3D.Systems.Tile
             _dir = dir;
             _mapId = mapId;
             _yawOffset = yaw;
-            _connector = GetComponent<IAdjacencyConnector>();
+            TryGetComponent(out _connector);
             _worldOrigin = new Vector2Int((int)Math.Round(worldPosition.x), (int)Math.Round(worldPosition.z));
             _asset = tileObjectSo.PrefabAsset;
         }

@@ -5,6 +5,7 @@ using SS3D.Core.Behaviours;
 using SS3D.Data.Persistence;
 using SS3D.Data.Management;
 using SS3D.Logging;
+using SS3D.Data;
 using SS3D.Permissions;
 using SS3D.Permissions.Events;
 using SS3D.Systems.Area;
@@ -17,6 +18,7 @@ using FishNet;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEngine;
 
@@ -45,6 +47,9 @@ namespace SS3D.Systems.Persistence
         // Only successful operations establish an editor save point / template identity.
         public bool IsRestoringStationTemplate { get; private set; }
         private bool _incompleteStationRestore;
+
+        // The map file the standing station was restored from, and the version of every tile map, a shuttle's too, right after.
+        private (string path, DateTime written, int mapVersion) _restoredFrom;
         public event Action<string> StationTemplateSaved;
         public event Action<string> StationTemplateLoaded;
 
@@ -184,6 +189,7 @@ namespace SS3D.Systems.Persistence
                 RestoreStationTemplate(envelope, file.Reference, timeSlice);
                 _incompleteStationRestore = false;
                 _lineage = LineageOf(file, envelope);
+                _restoredFrom = StampOf(file);
                 StationTemplateLoaded?.Invoke(file.Reference);
                 return true;
             }
@@ -205,6 +211,7 @@ namespace SS3D.Systems.Persistence
                 await RestoreStationTemplateAsync(envelope, file.Reference, timeSlice);
                 _incompleteStationRestore = false;
                 _lineage = LineageOf(file, envelope);
+                _restoredFrom = StampOf(file);
                 StationTemplateLoaded?.Invoke(file.Reference);
                 return true;
             }
@@ -390,6 +397,17 @@ namespace SS3D.Systems.Persistence
             if (withLineage && _lineage != null)
                 carried = carried.Append(_lineage.ToChunk());
             return BuildEnvelope(PersistenceEnvelope.StationTemplateType, GetContributors(PersistenceLayer.StationTemplate), carried);
+        }
+
+        /// <summary>The station that stands is this template as its file is now: nothing was placed, removed or saved since it loaded.</summary>
+        public bool IsStationUntouched(string templateName) =>
+            !IsRestoringStationTemplate && !_incompleteStationRestore && _restoredFrom.path != null
+            && StationMaps.Current().TryResolve(templateName, out StationMapFile file) && StampOf(file) == _restoredFrom;
+
+        private static (string path, DateTime written, int mapVersion) StampOf(StationMapFile file)
+        {
+            string path = Paths.GetPath(GamePaths.Data, true) + file.StorePath + ".json";
+            return (path, File.GetLastWriteTimeUtc(path), SubSystems.TryGet(out TileSubSystem tiles) ? tiles.Maps.StructureVersion : -1);
         }
 
         /// <summary>An official map's lineage is its own file's bytes; a user map keeps the lineage it was saved with.</summary>

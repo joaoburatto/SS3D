@@ -97,9 +97,9 @@ namespace SS3D.Systems.Rounds
                 await UniTask.WaitUntil(() => tiles.CurrentMap != null && tiles.Loader != null && tiles.Loader.IsInitialized,
                     cancellationToken: cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                // Every start restores the selected template, including after a cancelled countdown.
-                // A previous round's in-memory station is never an implicit selection.
-                bool loaded = await persistence.LoadStationTemplateAsync(settings.Map);
+                // Every start restores the selected template, after a cancelled countdown too: a previous round's station is never
+                // an implicit selection. Only Edit Map Anyway keeps the one the last start loaded and refused.
+                bool loaded = (editMapAnyway && persistence.IsStationUntouched(settings.Map)) || await persistence.LoadStationTemplateAsync(settings.Map);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!loaded)
                 {

@@ -155,6 +155,10 @@ namespace FishNet.Observing
 
                 foreach (ObserverCondition item in _observerConditions)
                 {
+                    // SS3D patch: shared with every other object, and the asset itself.
+                    if (item.IsConstant)
+                        continue;
+
                     item.Deinitialize(destroyed);
                     /* Conditions in this list are always Instantiate() clones once
                      * _conditionsInitializedPreviously is set (see Initialize), so any item
@@ -242,7 +246,8 @@ namespace FishNet.Observing
                      * not overwritten when the condition exist more than
                      * once in the scene. Double-edged sword of using scriptable
                      * objects for conditions. */
-                    ObserverCondition ocCopy = Instantiate(condition);
+                    // SS3D patch: a constant condition keeps no state of its own, so every object shares it (see ConditionMet).
+                    ObserverCondition ocCopy = condition.IsConstant ? condition : Instantiate(condition);
 
                     //Condition type.
                     ObserverConditionType oct = ocCopy.GetConditionType();
@@ -283,7 +288,10 @@ namespace FishNet.Observing
             {
                 //Initialize conditions.
                 for (int i = 0; i < _observerConditions.Count; i++)
-                    _observerConditions[i].Initialize(_networkObject);
+                {
+                    if (!_observerConditions[i].IsConstant)
+                        _observerConditions[i].Initialize(_networkObject);
+                }
 
                 RegisterTimedConditions();
             }
@@ -393,7 +401,12 @@ namespace FishNet.Observing
                                  *
                                  * A condition is automatically met if it's not enabled. */
                                 bool notProcessed = false;
+                                // SS3D patch: a shared condition belongs to the object it is asked about, only while it is asked.
+                                if (condition.IsConstant)
+                                    condition.NetworkObject = _networkObject;
                                 bool conditionMet = !condition.GetIsEnabled() || condition.ConditionMet(connection, currentlyAdded, out notProcessed);
+                                if (condition.IsConstant)
+                                    condition.NetworkObject = null;
 
                                 if (notProcessed)
                                     conditionMet = currentlyAdded;

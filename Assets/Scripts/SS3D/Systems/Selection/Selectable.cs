@@ -194,24 +194,18 @@ namespace SS3D.Systems.Selection
 
         void CachePickRenderers(GameObject go, Selectable initial)
         {
-            Selectable current = go.GetComponent<Selectable>();
-            if (current != null && current != initial)
+            // TryGetComponent: nearly every child misses, and in the Editor a missed GetComponent builds an error text each time.
+            if (go.TryGetComponent(out Selectable current) && current != initial)
                 return;
 
-            SkinnedMeshRenderer skinned = go.GetComponent<SkinnedMeshRenderer>();
-            if (skinned != null)
+            if (go.TryGetComponent(out SkinnedMeshRenderer skinned))
             {
                 _skinnedRenderers.Add(skinned);
             }
-            else
+            else if (go.TryGetComponent(out MeshFilter filter) && go.TryGetComponent(out MeshRenderer renderer))
             {
-                MeshFilter filter = go.GetComponent<MeshFilter>();
-                MeshRenderer renderer = go.GetComponent<MeshRenderer>();
-                if (filter != null && renderer != null)
-                {
-                    _meshFilters.Add(filter);
-                    _meshRenderers.Add(renderer);
-                }
+                _meshFilters.Add(filter);
+                _meshRenderers.Add(renderer);
             }
 
             foreach (Transform child in go.transform)

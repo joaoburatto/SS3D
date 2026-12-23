@@ -207,6 +207,50 @@ namespace EditorTests.Atmospherics
             }
         }
 
+        // Guards: a map's chunks seeded in one go end the same as chunk by chunk, one already there included, with no spare
+        // cells left in the buffers · Not cheaper because: the buffers are private and only their contents show
+        [Test]
+        public void ChunksCreatedTogether_MatchChunksCreatedOneByOne()
+        {
+            TileMapTestUtilities.MapContext context = TileMapTestUtilities.CreateContext(_instantiated);
+            int size = AtmosConstants.ChunkSize;
+            TileChunkRef[] chunks = { CreateChunkRef(context.Map, new(-1, 0)), CreateChunkRef(context.Map, new(0, 0)), CreateChunkRef(context.Map, new(0, 1)) };
+            foreach (Vector3 plenum in new Vector3[] { new(-1, 0, 0), new(0, 0, 0), new(1, 0, 0), new(0, 0, size - 1), new(0, 0, size) })
+                TileMapTestUtilities.PlacePlenum(context, plenum);
+            TileMapTestUtilities.PlaceAirtightWall(context, new Vector3(0, 0, 0)); // On a chunk border, so both sides link against it.
+
+            using var oneByOne = CreateSimulation(context);
+            foreach (TileChunkRef chunk in chunks)
+                oneByOne.CreateChunk(chunk);
+            using var together = CreateSimulation(context);
+            together.CreateChunk(chunks[0]);
+            together.CreateChunks(chunks);
+
+            var wall = new TileCoord(context.Map.MapId, 0, 0);
+            Assert.IsTrue(together.TryGetCellDebugInfo(wall, out AtmosCellDebugInfo blocked));
+            Assert.AreEqual(AtmosCellState.Blocked, blocked.State);
+            Assert.AreEqual(oneByOne.CellCount, together.CellCount);
+            Assert.That(together.MolesRead.ToArray(), Is.EqualTo(oneByOne.MolesRead.ToArray()));
+            for (int x = -size; x < size; x++)
+            {
+                for (int z = 0; z < size * 2; z++)
+                {
+                    var coord = new TileCoord(context.Map.MapId, x, z);
+                    bool exists = oneByOne.TryGetCellDebugInfo(coord, out AtmosCellDebugInfo expected);
+                    Assert.AreEqual(exists, together.TryGetCellDebugInfo(coord, out AtmosCellDebugInfo actual), $"{coord}");
+                    Assert.AreEqual(expected.State, actual.State, $"{coord}");
+                    for (int direction = 0; direction < 4; direction++)
+                        Assert.AreEqual(expected.Neighbours.Get(direction), actual.Neighbours.Get(direction), $"{coord}, direction {direction}");
+                }
+            }
+
+            // What the seeding remembered is forgotten afterwards: a tile laid later is read afresh.
+            TileMapTestUtilities.PlacePlenum(context, new Vector3(5, 0, 5));
+            together.UpdateCell(new TileCoord(context.Map.MapId, 5, 5));
+            Assert.IsTrue(together.TryGetCellDebugInfo(new TileCoord(context.Map.MapId, 5, 5), out AtmosCellDebugInfo laid));
+            Assert.AreEqual(AtmosCellState.Active, laid.State);
+        }
+
         private static TileChunkRef CreateChunkRef(TileMap map, Vector2Int chunkKey)
         {
             return new TileChunkRef

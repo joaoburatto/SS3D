@@ -577,9 +577,10 @@ namespace SS3D.Systems.Tile
                 reportSkipped, 0f, out placedObjectGo);
 
         /// <param name="yaw">Degrees the object is turned off <paramref name="dir"/> (a free-rotated chair or machine).</param>
+        /// <param name="copy">The prefab's copy to place, made ahead by a map load; null makes one.</param>
         public bool PlaceTileObject(TileObjectSo tileObjectSo, Vector3 placePosition, Direction dir,
             bool skipBuildCheck, bool replaceExisting, bool skipAdjacency, IReadOnlyList<SavedSetupEntry> setup,
-            Action<string> reportSkipped, float yaw, out GameObject placedObjectGo)
+            Action<string> reportSkipped, float yaw, out GameObject placedObjectGo, GameObject copy = null)
         {
             bool canBuild = skipBuildCheck || CanBuild(tileObjectSo, placePosition, dir, replaceExisting);
             placedObjectGo = null;
@@ -589,7 +590,7 @@ namespace SS3D.Systems.Tile
                 TileChunk chunk = GetOrCreateChunk(placePosition);
                 Vector2Int origin = chunk.GetXY(placePosition);
                 PlacedTileObject placedObject = PlacedTileObject.Create(FurnitureStacking.StandingPosition(this, tileObjectSo, placePosition),
-                    origin, dir, tileObjectSo, MapId, setup, reportSkipped, yaw, Frame);
+                    origin, dir, tileObjectSo, MapId, setup, reportSkipped, yaw, Frame, copy);
                 if (Frame.IsWorld) placedObject.transform.SetParent(chunk.transform);
 
                 foreach (Vector2Int gridOffset in tileObjectSo.GetGridOffsetList(dir))
@@ -999,8 +1000,12 @@ namespace SS3D.Systems.Tile
             Stopwatch loadTimer = Stopwatch.StartNew();
             int startFrame = Time.frameCount;
 
-            // Clear TileMap data first (this clears the _items list)
-            Clear();
+            // The old station first (_items too), over frames: BoxStation in one froze the server 20 s. Nobody plays then,
+            // so in bigger steps than a round reset's.
+            IEnumerator clear = ClearSteps(ClearedPerFrame * 3);
+            while (yieldFrames && clear.MoveNext())
+                yield return null;
+            Clear(); // What a clear started meanwhile left of it, or all of it without frames.
             _loadedAreaRecords.Clear();
             _lastLoadSkipped.Clear();
 
@@ -1013,6 +1018,7 @@ namespace SS3D.Systems.Tile
 
             SavedTileChunk[] savedChunks = saveObject.savedChunkList ?? Array.Empty<SavedTileChunk>();
             BulkLoadPacer pacer = new();
+            TileMapLoadPlacement placement = new(this, CountSkipped);
             int chunkIndex = 0;
             int placedTiles = 0;
             int placedItems = 0;
@@ -1062,32 +1068,17 @@ namespace SS3D.Systems.Tile
 
                 foreach ((Vector2Int cell, SavedPlacedTileObject savedObject, TileObjectSo so) in resolved)
                 {
-                    TileObjectSo toBePlaced = so;
-                    if (plenumSo != null && toBePlaced.layer == TileLayer.Plenum && gratingToPlenum.Contains(cell))
-                    {
-                        toBePlaced = plenumSo;
+                    // A migrated asset is a different object, so the old one's setup doesn't apply to it.
+                    bool migrated = plenumSo != null && so.layer == TileLayer.Plenum && gratingToPlenum.Contains(cell);
+                    if (migrated)
                         gratingConverted++;
-                    }
-
-                    Vector3 placePosition = chunk.GetWorldPosition(cell.x, cell.y);
-
-                    // Two objects claiming one cell (a footprint grown since the save): keep the first, report the other.
-                    if (TileFootprint.OverlapsOnLoad(this, toBePlaced, placePosition, savedObject.dir))
-                    {
-                        CountSkipped(toBePlaced.NameString + " (overlapping another object)");
-                        continue;
-                    }
-
-                    // Skipping build check here to allow loading tile objects in a non-valid order. A migrated
-                    // asset is a different object, so the old one's setup doesn't apply to it.
-                    PlaceTileObject(toBePlaced, placePosition, savedObject.dir, true, false, true,
-                        toBePlaced == so ? savedObject.setup : null, CountSkipped, toBePlaced == so ? savedObject.yaw : 0f,
-                        out GameObject placedObject);
-                    placedTiles++;
-                    if (pacer.Placed() && yieldFrames)
-                        yield return null;
+                    placement.Add(migrated ? plenumSo : so, chunk.GetWorldPosition(cell.x, cell.y), savedObject, migrated && plenumSo != so);
                 }
             }
+
+            foreach (object step in placement.Run(pacer, yieldFrames))
+                yield return step;
+            placedTiles += placement.Placed;
 
             if (gratingConverted > 0)
             {
@@ -1143,25 +1134,16 @@ namespace SS3D.Systems.Tile
 
             if (yieldFrames)
                 yield return null;
+            // The host may have had empty Observers until now (debug: all outOfAoi): rebuild them, so the pass below shows
+            // in-AOI cells and then hides the covered ones.
+            if (InstanceFinder.ServerManager != null && InstanceFinder.IsClientStarted
+                && InstanceFinder.ClientManager is { Connection: { IsValid: true } host })
+                InstanceFinder.ServerManager.Objects.RebuildObservers(host, timedOnly: false);
+
             // Template load skips per-tile observer churn; re-apply AOI + underfloor occlusion now
             // that every covering turf is present.
             foreach (object step in TileMapLoadFinish.HostVisibility(this, pacer, yieldFrames))
                 yield return step;
-
-            // Host may have had empty Observers during the first pass (debug: all outOfAoi).
-            // Rebuild then refresh so in-AOI cells take the cover-hide branch after AOI show.
-            if (InstanceFinder.ServerManager != null
-                && InstanceFinder.IsClientStarted
-                && InstanceFinder.ClientManager != null)
-            {
-                NetworkConnection conn = InstanceFinder.ClientManager.Connection;
-                if (conn != null && conn.IsValid)
-                {
-                    InstanceFinder.ServerManager.Objects.RebuildObservers(conn, timedOnly: false);
-                    foreach (object step in TileMapLoadFinish.HostVisibility(this, pacer, yieldFrames))
-                        yield return step;
-                }
-            }
 
             loadTimer.Stop();
             // Wall time includes the frames spent yielding, so it is how long the load took, not pure

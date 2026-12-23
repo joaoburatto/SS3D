@@ -39,6 +39,33 @@ namespace EditorTests.Atmospherics
             Assert.That(sim.GetTotalThermalEnergy(), Is.EqualTo(energy).Within(0.5f).Percent);
         }
 
+        // Guards: a working set big enough for worker threads (ShareGas.ThreadedFrom) keeps every mole and ends the same every
+        // run, so no pass writes a cell another one reads · Not cheaper because: every other atmos test's rooms stay on the main thread
+        [Test]
+        public void BigRoom_SpreadOverThreads_ConservesMolesAndRepeatsExactly()
+        {
+            const int size = 40;
+            using AtmosSimulation first = CreateRoom(TileMapTestUtilities.CreateContext(_objects), size, size, out int map);
+            using AtmosSimulation second = CreateRoom(TileMapTestUtilities.CreateContext(_objects), size, size, out int otherMap);
+            foreach ((AtmosSimulation sim, int id) in new[] { (first, map), (second, otherMap) })
+            {
+                Evacuate(sim, Cells(id, 1, size / 2, 1, size));
+                sim.DebugAddMoles(new TileCoord(id, size, size), AtmosConstants.CarbonDioxide, 3000f);
+                sim.SetTemperature(new TileCoord(id, size, 1), 900f);
+            }
+
+            float moles = first.GetTotalMoles();
+            for (int tick = 0; tick < 50; tick++)
+            {
+                first.Tick(AtmosConstants.TickInterval);
+                second.Tick(AtmosConstants.TickInterval);
+            }
+
+            Assert.That(first.ActiveCellCount, Is.GreaterThan(1024), "the room never got big enough to use threads");
+            Assert.That(first.GetTotalMoles(), Is.EqualTo(moles).Within(0.1f).Percent);
+            Assert.That(second.MolesRead.ToArray(), Is.EqualTo(first.MolesRead.ToArray()), "two runs of the same gas ended apart");
+        }
+
         [Test]
         public void StepChange_DoesNotReverseOrOvershoot()
         {

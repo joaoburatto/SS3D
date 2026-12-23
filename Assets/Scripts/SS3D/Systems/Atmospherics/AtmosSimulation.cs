@@ -5,12 +5,13 @@ using System.Collections.Generic;
 using System.Linq;
 using Unity.Collections;
 using Unity.Jobs;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace SS3D.Systems.Atmospherics
 {
     /// <summary>
-    /// Server-side turf gas grid. Owns native buffers and schedules ShareGasJob.
+    /// Server-side turf gas grid. Owns native buffers and runs ShareGas.
     /// </summary>
     [SS3D.Attributes.MatterReservoir] public sealed class AtmosSimulation : System.IDisposable
     {
@@ -18,16 +19,15 @@ namespace SS3D.Systems.Atmospherics
         private const float HoldTolerance = 0.01f;
 
         private readonly ITileQueryService _query;
+        private AtmosNeighbourBuilder.OccupancyReader _occupancyOf;
         private readonly int _mapId;
         private readonly int _gasTypeCount;
         private readonly TileSeams _seams;
-        private readonly List<(int A, int B)> _openSeams = new();
 
         private readonly List<TileChunkRef> _chunks = new();
         private readonly Dictionary<TileCoord, int> _coordToIndex = new();
         private readonly HashSet<TileCoord> _pendingRefresh = new();
         private readonly HashSet<int> _pendingActivate = new();
-        private readonly HashSet<int> _setScratch = new();
         private readonly HashSet<int> _reshaped = new();
 
         private NativeArray<float> _molesRead;
@@ -41,8 +41,11 @@ namespace SS3D.Systems.Atmospherics
         private NativeArray<float> _burnIntensity;
         private NativeArray<AtmosEdgeFlow> _edgeFlow;
         private NativeArray<AtmosEdgeCellScratch> _edgeScratch;
+        private NativeArray<byte> _liveEdges;
         private NativeList<int> _activeCells;
         private NativeList<int> _workingSet;
+        private NativeList<int2> _openSeams;
+        private NativeList<int> _mixedCells;
 
         public AtmosLosses Losses { get; } = new();
         public AtmosGasReactions Reactions { get; }
@@ -81,10 +84,13 @@ namespace SS3D.Systems.Atmospherics
         {
             _seams = seams;
             _query = query;
+            _occupancyOf = query.TryGetOccupancy;
             _mapId = mapId;
             _gasTypeCount = Mathf.Clamp(gasTypeCount, 1, AtmosConstants.MaxGasTypes);
             _activeCells = new NativeList<int>(Allocator.Persistent);
             _workingSet = new NativeList<int>(Allocator.Persistent);
+            _openSeams = new NativeList<int2>(Allocator.Persistent);
+            _mixedCells = new NativeList<int>(Allocator.Persistent);
             _specificHeats = BuildSpecificHeats(specificHeats);
             _molarMasses = BuildMolarMasses(molarMasses);
             Reactions = reactions ?? AtmosGasReactions.PlasmaFireOnly();
@@ -315,7 +321,7 @@ namespace SS3D.Systems.Atmospherics
 
         public AtmosCellState GetCellState(int cellIndex) => _cellMeta[cellIndex].State;
 
-        /// <summary>Adds many chunks at once, making room for all of them first: growing copies every cell there is.</summary>
+        /// <summary>Adds many chunks at once: the buffers grow once, as growing copies every cell there is, and each tile is read once instead of seven times.</summary>
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosSubSystem")] public void CreateChunks(IEnumerable<TileChunkRef> chunkRefs)
         {
             List<TileChunkRef> added = chunkRefs.Where(chunk => !_coordToIndex.ContainsKey(FirstTile(chunk.MapId, chunk.ChunkKey))).Distinct().ToList();
@@ -323,8 +329,10 @@ namespace SS3D.Systems.Atmospherics
                 return;
 
             ResizeBuffers(_cellCount + added.Count * AtmosConstants.CellsPerChunk);
+            _occupancyOf = AtmosNeighbourBuilder.ReadOnce(_query.TryGetOccupancy);
             foreach (TileChunkRef chunk in added)
                 CreateChunk(chunk);
+            _occupancyOf = _query.TryGetOccupancy;
         }
 
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosSubSystem", "SS3D.Systems.Atmospherics.AtmosTileObserver")] public void CreateChunk(TileChunkRef chunkRef)
@@ -427,26 +435,15 @@ namespace SS3D.Systems.Atmospherics
             if (_cellCount == 0)
                 return;
 
-            AtmosSeamFlow.FindOpen(_seams, _coordToIndex, _query, _openSeams);
-            MixSeams();
+            AtmosNeighbourBuilder.FindOpenSeams(_seams, _coordToIndex, _query, _openSeams);
+            GetSeamFlow().MixAll();
             RebuildActiveList();
             if (_activeCells.Length == 0)
                 return;
 
             BuildWorkingSet();
-            ClearBurnIntensityActiveOnly();
-
-            int substeps = GetEdgeFlowSubsteps();
-            LastSubsteps = substeps;
-            float subDelta = deltaTime / substeps;
-
-            // Only edge flow has a wave to keep stable. Everything else runs once, as on a calm tick.
-            for (int step = 0; step < substeps; step++)
-            {
-                RunShareGasJob(subDelta, step == substeps - 1 ? deltaTime : 0f);
-                MixSeams();
-            }
-
+            LastSubsteps = GetEdgeFlowSubsteps();
+            RunShareGas(LastSubsteps, deltaTime);
             RunReactJob(deltaTime);
             RunConductHeatJob(deltaTime);
 
@@ -557,20 +554,22 @@ namespace SS3D.Systems.Atmospherics
             if (_burnIntensity.IsCreated) _burnIntensity.Dispose();
             if (_edgeFlow.IsCreated) _edgeFlow.Dispose();
             if (_edgeScratch.IsCreated) _edgeScratch.Dispose();
+            if (_liveEdges.IsCreated) _liveEdges.Dispose();
             if (_specificHeats.IsCreated) _specificHeats.Dispose();
             if (_molarMasses.IsCreated) _molarMasses.Dispose();
             Reactions.Dispose();
             Losses.Dispose();
             if (_activeCells.IsCreated) _activeCells.Dispose();
             if (_workingSet.IsCreated) _workingSet.Dispose();
+            if (_openSeams.IsCreated) _openSeams.Dispose();
+            if (_mixedCells.IsCreated) _mixedCells.Dispose();
             _pendingActivate.Clear();
-            _setScratch.Clear();
         }
 
         private void InitCell(int cellIndex, TileCoord coord)
         {
             // No map there, or no longer: nothing on the tile, so space.
-            _query.TryGetOccupancy(coord, out TileOccupancy occupancy);
+            _occupancyOf(coord, out TileOccupancy occupancy);
             ClearMoles(cellIndex);
 
             var meta = new AtmosCellMeta
@@ -717,7 +716,7 @@ namespace SS3D.Systems.Atmospherics
         private void RebuildNeighboursForCoord(TileCoord coord)
         {
             if (_coordToIndex.TryGetValue(coord, out int cellIndex))
-                AtmosNeighbourBuilder.RebuildNeighbours(cellIndex, coord, _coordToIndex, _query, _seams, _neighbours);
+                AtmosNeighbourBuilder.RebuildNeighbours(cellIndex, coord, _coordToIndex, _occupancyOf, _seams, _neighbours);
         }
 
         private void FlushPendingRefresh()
@@ -736,55 +735,40 @@ namespace SS3D.Systems.Atmospherics
 
         private void RebuildActiveList()
         {
-            _setScratch.Clear();
-            for (int i = 0; i < _activeCells.Length; i++)
-                _setScratch.Add(_activeCells[i]);
-
             foreach (int cellIndex in _pendingActivate)
-                _setScratch.Add(cellIndex);
+                _activeCells.Add(cellIndex);
 
+            _activeCells.AddRange(_mixedCells.AsArray());
             _pendingActivate.Clear();
-            _activeCells.Clear();
-
-            foreach (int cellIndex in _setScratch)
-            {
-                if (cellIndex < 0 || cellIndex >= _cellCount)
-                    continue;
-
-                if (_cellMeta[cellIndex].IsSimulated)
-                    _activeCells.Add(cellIndex);
-            }
+            _mixedCells.Clear();
+            new ListActiveCellsJob { CellMeta = _cellMeta, BurnIntensity = _burnIntensity, CellCount = _cellCount, ActiveCells = _activeCells }.Run();
         }
 
-        private void MixSeams() => new AtmosSeamFlow
+        private AtmosSeamFlow GetSeamFlow() => new()
         {
-            Moles = _molesRead, MolesWrite = _molesWrite, Cells = _cellMeta, CellsWrite = _cellMetaWrite,
-            SpecificHeats = _specificHeats, Vented = Losses.Vented, GasTypeCount = _gasTypeCount,
-        }.MixAll(_openSeams, _pendingActivate);
+            Open = _openSeams.AsArray(), Mixed = _mixedCells, Moles = _molesRead, MolesWrite = _molesWrite, Cells = _cellMeta,
+            CellsWrite = _cellMetaWrite, SpecificHeats = _specificHeats, Vented = Losses.Vented,
+            MaxGasTypes = AtmosConstants.MaxGasTypes, GasTypeCount = _gasTypeCount, SpaceTemperature = AtmosConstants.SpaceTemperature,
+        };
 
         private void BuildWorkingSet() => new WorkingSetJob
         {
             ActiveCells = _activeCells.AsArray(),
             Neighbours = _neighbours,
+            CellMeta = _cellMeta,
             CellCount = _cellCount,
             WorkingSet = _workingSet,
+            EdgeFlow = _edgeFlow,
+            LiveEdges = _liveEdges,
         }.Run();
 
-        private void RefreshActiveListFromWorkingSet()
+        private void RefreshActiveListFromWorkingSet() => new KeepActiveCellsJob
         {
-            _activeCells.Clear();
-            for (int i = 0; i < _workingSet.Length; i++)
-            {
-                int cellIndex = _workingSet[i];
-                if (cellIndex < 0 || cellIndex >= _cellCount)
-                    continue;
-
-                if (_cellMeta[cellIndex].IsSimulated)
-                    _activeCells.Add(cellIndex);
-                else if (_burnIntensity.IsCreated)
-                    _burnIntensity[cellIndex] = 0f;
-            }
-        }
+            WorkingSet = _workingSet.AsArray(),
+            CellMeta = _cellMeta,
+            BurnIntensity = _burnIntensity,
+            ActiveCells = _activeCells,
+        }.Run();
 
         private void QueueActivate(int cellIndex)
         {
@@ -811,18 +795,17 @@ namespace SS3D.Systems.Atmospherics
             return substeps[0];
         }
 
-        private void RunShareGasJob(float deltaTime, float cellPassDeltaTime)
+        private void RunShareGas(int substeps, float deltaTime)
         {
-            var job = new ShareGasJob
+            var cells = new ShareGasCells
             {
-                ActiveCells = _activeCells.AsArray(),
-                WorkingSet = _workingSet.AsArray(),
                 MolesRead = _molesRead,
                 MolesWrite = _molesWrite,
                 CellMeta = _cellMeta,
                 CellMetaWrite = _cellMetaWrite,
                 Neighbours = _neighbours,
                 SpecificHeat = _specificHeats,
+                LiveEdges = _liveEdges,
                 EnergyScratch = _energyScratch,
                 BurnIntensity = _burnIntensity,
                 EdgeFlow = _edgeFlow,
@@ -830,12 +813,10 @@ namespace SS3D.Systems.Atmospherics
                 Vented = Losses.Vented,
                 MaxGasTypes = AtmosConstants.MaxGasTypes,
                 GasTypeCount = _gasTypeCount,
-                DeltaTime = deltaTime,
-                CellPassDeltaTime = cellPassDeltaTime,
                 SpaceTemperature = AtmosConstants.SpaceTemperature,
             };
 
-            job.Schedule().Complete();
+            ShareGas.Run(cells, _workingSet.AsArray(), _activeCells.AsArray(), GetSeamFlow(), substeps, deltaTime);
         }
 
         private void RunReactJob(float deltaTime) => Reactions.Run(_activeCells.AsArray(), _molesRead, _cellMeta, _burnIntensity,
@@ -862,19 +843,6 @@ namespace SS3D.Systems.Atmospherics
             job.Schedule().Complete();
         }
 
-        private void ClearBurnIntensityActiveOnly()
-        {
-            if (!_burnIntensity.IsCreated)
-                return;
-
-            for (int i = 0; i < _activeCells.Length; i++)
-            {
-                int cellIndex = _activeCells[i];
-                if (cellIndex >= 0 && cellIndex < _burnIntensity.Length)
-                    _burnIntensity[cellIndex] = 0f;
-            }
-        }
-
         private void ResizeBuffers(int cellCount)
         {
             int moleStride = cellCount * AtmosConstants.MaxGasTypes;
@@ -887,10 +855,14 @@ namespace SS3D.Systems.Atmospherics
             ResizeNativeArray(ref _burnIntensity, cellCount);
             ResizeNativeArray(ref _edgeFlow, cellCount);
             ResizeNativeArray(ref _edgeScratch, cellCount);
+            ResizeNativeArray(ref _liveEdges, cellCount);
         }
 
         private static void ResizeNativeArray<T>(ref NativeArray<T> array, int length) where T : struct
         {
+            if (array.IsCreated && array.Length == length)
+                return;
+
             if (length <= 0)
             {
                 if (array.IsCreated)

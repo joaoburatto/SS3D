@@ -23,13 +23,11 @@ namespace SS3D.Systems.Atmospherics.Jobs
         }
     }
 
-    /// <summary>Per-substep working values for edge flow, rebuilt for the working set each run.</summary>
+    /// <summary>Per-substep working values for edge flow, rebuilt for the working set each substep.</summary>
     public struct AtmosEdgeCellScratch
     {
         public float Pressure;
         public float TotalMoles;
-        public float Outflow;
         public float OutflowScale;
-        public bool Awake;
     }
 }

@@ -31,11 +31,12 @@ namespace FishNet.Observing
         [Range(sbyte.MinValue, sbyte.MaxValue)]
         private sbyte _addOrder;
         /// <summary>
-        /// Setting this to true can save performance on conditions which do change settings or store data at runtime.
-        /// This feature does not function yet, but you may set values now for future implementation.
+        /// Setting this to true can save performance on conditions which do not change settings or store data at runtime.
+        /// SS3D patch: it works here. Every object shares the one asset instead of cloning it, so NetworkObject is only set
+        /// inside ConditionMet, Initialize and Deinitialize are never called, and SetIsEnabled would change every object.
         /// </summary>
         public bool IsConstant => _isConstant;
-        [Tooltip("Setting this to true can save performance on conditions which do change settings or store data at runtime. This feature does not function yet but you may set values now for future implementation.")]
+        [Tooltip("Setting this to true can save performance on conditions which do not change settings or store data at runtime. The objects then share the asset instead of cloning it.")]
         [SerializeField]
         private bool _isConstant;
         #endregion

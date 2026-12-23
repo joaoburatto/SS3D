@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using FishNet.Component.Observing;
 using FishNet.Object;
+using FishNet.Observing;
 using NUnit.Framework;
 using SS3D.Systems.Networking;
 using SS3D.Systems.Shuttles;
@@ -141,6 +143,29 @@ namespace EditorTests
 
             Assert.IsInstanceOf<HysteresisGridCondition>(asset,
                 "tile, door and machine prefabs reference this asset; without hysteresis every cell crossing respawns them");
+        }
+
+        // Guards: a condition every object shares (IsConstant) keeps nothing of its own, which one object would overwrite for all
+        // the others · Not cheaper because: the flag is on the asset and the state in the class
+        [Test]
+        public void SharedConditions_KeepNoState()
+        {
+            int shared = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(ObserverCondition)))
+            {
+                ObserverCondition condition = AssetDatabase.LoadAssetAtPath<ObserverCondition>(AssetDatabase.GUIDToAssetPath(guid));
+                if (condition == null || !condition.IsConstant)
+                    continue;
+
+                shared++;
+                for (System.Type type = condition.GetType(); type != typeof(ObserverCondition); type = type.BaseType)
+                {
+                    Assert.IsEmpty(type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly),
+                        $"{condition.name} is shared by every object, so {type.Name} can't hold a value of its own");
+                }
+            }
+
+            Assert.GreaterOrEqual(shared, 2, "the grid and underfloor conditions are shared: a clone for each of BoxStation's tiles took a second of its load");
         }
     }
 }

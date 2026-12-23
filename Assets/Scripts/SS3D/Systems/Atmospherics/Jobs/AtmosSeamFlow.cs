@@ -1,63 +1,52 @@
-using System.Collections.Generic;
-using SS3D.Systems.Atmospherics.Jobs;
-using SS3D.Systems.Tile;
+using Unity.Burst;
 using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
 using UnityEngine;
 
-namespace SS3D.Systems.Atmospherics
+namespace SS3D.Systems.Atmospherics.Jobs
 {
     /// <summary>
-    /// Air through a dock (<see cref="TileSeams"/>). A cell keeps the flow of its north and east edges, and two maps
+    /// Air through a dock (<c>TileSeams</c>). A cell keeps the flow of its north and east edges, and two maps
     /// joined at any quarter turn don't agree which way those are, so a seam keeps no flow: its two cells are one volume,
-    /// evened out every substep.
+    /// evened out before the tick and after every substep (<see cref="ShareGas"/>).
     /// </summary>
-    public struct AtmosSeamFlow
+    [BurstCompile]
+    public struct AtmosSeamFlow : IJob
     {
         /// <summary>Closer than this the two are level (kelvin), so a calm dock lets its cells fall asleep.</summary>
         private const float LevelKelvin = 0.5f;
+
+        /// <summary>The two cells of every seam that air passes (<c>AtmosNeighbourBuilder.FindOpenSeams</c>).</summary>
+        [ReadOnly] public NativeArray<int2> Open;
+
+        /// <summary>Gets the cells that weren't level, to be awake next tick.</summary>
+        public NativeList<int> Mixed;
 
         public NativeArray<float> Moles;
         public NativeArray<float> MolesWrite;
         public NativeArray<AtmosCellMeta> Cells;
         public NativeArray<AtmosCellMeta> CellsWrite;
-        public NativeArray<float> SpecificHeats;
+        [ReadOnly] public NativeArray<float> SpecificHeats;
 
-        /// <summary><see cref="AtmosLosses.Vented"/>: what goes to a side that is space.</summary>
+        /// <summary>What goes to a side that is space, as in <see cref="ShareGasCells"/>.</summary>
         public NativeArray<double> Vented;
+        public int MaxGasTypes;
         public int GasTypeCount;
+        public float SpaceTemperature;
 
-        /// <summary>
-        /// The two cells of every seam that air passes. A shut door's cell keeps its gas, so its state doesn't tell: its edges
-        /// do, as between two tiles of one map.
-        /// </summary>
-        public static void FindOpen(TileSeams seams, IReadOnlyDictionary<TileCoord, int> indices, ITileQueryService query,
-            List<(int A, int B)> open)
+        public void Execute() => MixAll();
+
+        /// <summary>Evens out the two cells of every open seam; those that weren't level go into <see cref="Mixed"/>.</summary>
+        public void MixAll()
         {
-            open.Clear();
-            for (int i = 0; seams != null && i < seams.All.Count; i++)
+            for (int i = 0; i < Open.Length; i++)
             {
-                TileSeam seam = seams.All[i];
-                if (indices.TryGetValue(seam.A.Tile, out int a) && indices.TryGetValue(seam.B.Tile, out int b)
-                    && !IsShut(seam.A, query) && !IsShut(seam.B, query))
+                int2 seam = Open[i];
+                if (Mix(seam.x, seam.y))
                 {
-                    open.Add((a, b));
-                }
-            }
-        }
-
-        private static bool IsShut(TileEdge edge, ITileQueryService query) =>
-            query.TryGetOccupancy(edge.Tile, out TileOccupancy occupancy)
-            && (occupancy.BlockedEdges & (1 << AtmosNeighbourBuilder.DirectionToEdgeIndex(edge.Outward))) != 0;
-
-        /// <summary>Evens out the two cells of every open seam; those that weren't level go into <paramref name="activate"/>.</summary>
-        public void MixAll(List<(int A, int B)> open, HashSet<int> activate)
-        {
-            foreach ((int a, int b) in open)
-            {
-                if (Mix(a, b))
-                {
-                    activate.Add(a);
-                    activate.Add(b);
+                    Mixed.Add(seam.x);
+                    Mixed.Add(seam.y);
                 }
             }
         }
@@ -102,7 +91,7 @@ namespace SS3D.Systems.Atmospherics
                 SetMoles(cell, gas, half);
             }
 
-            Vented[AtmosConstants.MaxGasTypes] += energy;
+            Vented[MaxGasTypes] += energy;
             Settle(cell, energy);
             return true;
         }
@@ -124,14 +113,14 @@ namespace SS3D.Systems.Atmospherics
         }
 
         private float Energy(int cell) =>
-            AtmosThermo.HeatCapacity(Moles, SpecificHeats, cell, AtmosConstants.MaxGasTypes, GasTypeCount) * Cells[cell].Temperature;
+            AtmosThermo.HeatCapacity(Moles, SpecificHeats, cell, MaxGasTypes, GasTypeCount) * Cells[cell].Temperature;
 
         private void Settle(int cell, float energy)
         {
             AtmosCellMeta meta = Cells[cell];
             meta.Temperature = AtmosThermo.ResolveTemperature(energy,
-                AtmosThermo.HeatCapacity(Moles, SpecificHeats, cell, AtmosConstants.MaxGasTypes, GasTypeCount),
-                AtmosThermo.TotalMoles(Moles, cell, AtmosConstants.MaxGasTypes, GasTypeCount), AtmosConstants.SpaceTemperature);
+                AtmosThermo.HeatCapacity(Moles, SpecificHeats, cell, MaxGasTypes, GasTypeCount),
+                AtmosThermo.TotalMoles(Moles, cell, MaxGasTypes, GasTypeCount), SpaceTemperature);
             meta.State = AtmosCellState.Active;
             Cells[cell] = meta;
             CellsWrite[cell] = meta;
@@ -143,6 +132,6 @@ namespace SS3D.Systems.Atmospherics
             MolesWrite[Slot(cell, gas)] = moles;
         }
 
-        private static int Slot(int cell, int gas) => (cell * AtmosConstants.MaxGasTypes) + gas;
+        private int Slot(int cell, int gas) => (cell * MaxGasTypes) + gas;
     }
 }

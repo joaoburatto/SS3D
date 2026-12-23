@@ -37,7 +37,9 @@ namespace SS3D.Systems.Tile.Validation
             TileMap map = tiles.CurrentMap;
             PlacedTileObject[] tileObjects = map.GetAllChunks().SelectMany(chunk => chunk.GetAllTilePlacedObjects())
                 .Where(placed => placed != null).ToArray();
-            bool hasNuke = tileObjects.Any(placed => placed.GetComponentInChildren<Nuke>(true) != null);
+            // What a tile object is made of comes from its asset, so ask one of each: asking all took 0.5 s on BoxStation.
+            bool hasNuke = tileObjects.GroupBy(placed => placed.tileObjectSO)
+                .Any(same => same.First().GetComponentInChildren<Nuke>(true) != null);
             bool hasDisk = map.PlacedItems.Any(placed => placed != null
                 && placed.GetComponentInChildren<NukeCard>(true) != null);
             string[] jobs = SubSystems.TryGet(out RoleSubSystem roles)
@@ -125,9 +127,12 @@ namespace SS3D.Systems.Tile.Validation
                 return;
 
             List<RoomDeviceRecord> devices = new();
+            Dictionary<TileObjectSo, RoomDeviceKind?> kinds = new();
             foreach (PlacedTileObject placed in tileObjects)
             {
-                if (!TryGetRoomDeviceKind(placed, out RoomDeviceKind kind))
+                if (!kinds.TryGetValue(placed.tileObjectSO, out RoomDeviceKind? known))
+                    kinds[placed.tileObjectSO] = known = TryGetRoomDeviceKind(placed, out RoomDeviceKind found) ? found : null;
+                if (known is not { } kind)
                     continue;
 
                 // The same lookup these devices use at runtime, so a wall mount counts for the room it faces.

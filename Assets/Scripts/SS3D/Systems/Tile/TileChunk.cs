@@ -377,9 +377,7 @@ namespace SS3D.Systems.Tile
 
                         tileLocation.ClearAllPlacedObject();
                         if (heldSomething)
-                        {
                             yield return null;
-                        }
                     }
                 }
             }

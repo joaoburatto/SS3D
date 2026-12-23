@@ -10,7 +10,7 @@ A hull breach should pull air, bodies and loose objects out of a room within sec
 
 ## Starting state (2026-11-04, `ab8e396ec` plus the working tree)
 
-- **Transport:** `ShareGasJob` moves `Δn × speed × dt` per edge, about 1 tile²/s of diffusion. Substeps divide `dt`, so they add stability and no speed. Drain time grows with the square of room size.
+- **Transport:** `ShareGasJob` (now `ShareGas`) moves `Δn × speed × dt` per edge, about 1 tile²/s of diffusion. Substeps divide `dt`, so they add stability and no speed. Drain time grows with the square of room size.
 - **Measured on the real `AtmosSimulation`,** one-tile hole in the middle of a wall of a sealed square room:
 
 | Room | Time to 50% | Time to 10% |

@@ -165,7 +165,8 @@ namespace SS3D.Systems.SpaceSky
             int layout = tiles.Maps.Chart.Version;
             int version = tiles.Maps.StructureVersion;
             bool changed = map != _builtMap || version != _builtVersion || layout != _builtLayout;
-            if (!changed || Time.unscaledTime < _nextRebuild)
+            // Once after a map load, not over and over while it places (2 ms a frame of BoxStation's).
+            if (!changed || map.IsBulkMutationActive || Time.unscaledTime < _nextRebuild)
             {
                 return;
             }

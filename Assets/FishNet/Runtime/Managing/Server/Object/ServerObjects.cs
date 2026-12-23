@@ -48,13 +48,50 @@ namespace FishNet.Managing.Server
         /// <summary>
         /// Cached ObjectIds which may be used when exceeding available ObjectIds.
         /// </summary>
-        private Queue<int> _objectIdCache = new();
+        private readonly ObjectIdCache _objectIdCache = new();
 
         /// <summary>
         /// Returns the ObjectId cache.
         /// </summary>
         /// <returns></returns>
-        internal Queue<int> GetObjectIdCache() => _objectIdCache;
+        internal ObjectIdCache GetObjectIdCache() => _objectIdCache;
+
+        /// <summary>
+        /// SS3D patch: the free ObjectIds in order, with a set beside the queue. Queue.Contains walked up to 65,000 Ids on every
+        /// despawn (0.35 ms each), so clearing a 43,000 tile station froze the server 16 seconds.
+        /// </summary>
+        internal sealed class ObjectIdCache
+        {
+            private readonly Queue<int> _order = new();
+            private readonly HashSet<int> _held = new();
+
+            public int Count => _order.Count;
+
+            /// <summary>Adds an Id at the end; false when it is already in the cache.</summary>
+            public bool TryEnqueue(int id)
+            {
+                if (!_held.Add(id))
+                    return false;
+
+                _order.Enqueue(id);
+                return true;
+            }
+
+            public bool TryDequeue(out int id)
+            {
+                if (!_order.TryDequeue(out id))
+                    return false;
+
+                _held.Remove(id);
+                return true;
+            }
+
+            public void Clear()
+            {
+                _order.Clear();
+                _held.Clear();
+            }
+        }
 
         /// <summary>
         /// NetworkBehaviours which have dirty SyncObjects.
@@ -272,7 +309,7 @@ namespace FishNet.Managing.Server
             // Build Id cache.
             int cacheCount = shuffledCache.Count;
             for (int i = 0; i < cacheCount; i++)
-                _objectIdCache.Enqueue(shuffledCache[i]);
+                _objectIdCache.TryEnqueue(shuffledCache[i]);
         }
 
         /// <summary>
@@ -290,9 +327,7 @@ namespace FishNet.Managing.Server
         /// <param name = "id"></param>
         internal void CacheObjectId(int id)
         {
-            if (!_objectIdCache.Contains(id))
-                _objectIdCache.Enqueue(id);
-            else
+            if (!_objectIdCache.TryEnqueue(id))
                 NetworkManager.LogError($"Object Id [{id}] already exists within ObjectId Cache. Please report this error.");
         }
 
