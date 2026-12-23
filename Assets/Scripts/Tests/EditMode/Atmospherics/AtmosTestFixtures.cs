@@ -174,7 +174,16 @@ namespace EditorTests.Atmospherics
                 float totalBefore = oxygenMoles + nitrogenMoles + carbonDioxideMoles + plasmaMoles;
 
                 using var reactions = AtmosGasReactions.PlasmaFireOnly();
-                reactions.Run(active, moles, meta, burn, specificHeats, gasTypeCount, deltaTime);
+                var cells = new ShareGasCells
+                {
+                    MolesRead = moles,
+                    CellMeta = meta,
+                    BurnIntensity = burn,
+                    SpecificHeat = specificHeats,
+                    GasTypeCount = gasTypeCount,
+                    DeltaTime = deltaTime,
+                };
+                reactions.Schedule(cells, active, default).Complete();
 
                 float plasmaAfter = moles[plasmaId];
                 float oxygenAfter = moles[oxygenId];

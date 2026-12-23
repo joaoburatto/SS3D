@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using SS3D.Attributes;
+using SS3D.Systems.Tile.Connections;
 
 namespace SS3D.Systems.Tile
 {

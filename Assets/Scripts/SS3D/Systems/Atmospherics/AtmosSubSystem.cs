@@ -91,7 +91,7 @@ namespace SS3D.Systems.Atmospherics
 
         public float LastTickMilliseconds { get; private set; }
 
-        /// <summary>Cost of <see cref="AtmosSimulation.Tick"/> alone in the last tick.</summary>
+        /// <summary>What <see cref="AtmosSimulation.Tick"/> alone held the main thread in the last tick: only the wait after a head start.</summary>
         public float LastSimulationMilliseconds { get; private set; }
 
         /// <summary>Chunk patches the last tick sent to clients.</summary>
@@ -352,9 +352,16 @@ namespace SS3D.Systems.Atmospherics
                 LedgerSite.SetKelvinNow(coord, Mathf.Max(0f, kelvin + deltaKelvin), MatterAccount.Admin);
         }
 
+        /// <summary>Begins the gas step in the last frames before its tick (<see cref="AtmosHeadStart"/>).</summary>
+        private void LateUpdate()
+        {
+            if (IsServerInitialized && _simulation != null && !SimulationPaused && AtmosHeadStart.IsDue(Channel.SecondsToNextTick, TimeManager.TickDelta))
+                _simulation.BeginTick(AtmosConstants.TickInterval);
+        }
+
         private void SimTick()
         {
-            bool audited = MatterAudit.Begin("SS3D.Atmos.Tick", LedgerSite?.Ledger);
+            bool audited = MatterAudit.Begin(AtmosHeadStart.AuditStage, LedgerSite?.Ledger);
             float started = Time.realtimeSinceStartup;
 
             using (SimPerformanceMarker.Auto())

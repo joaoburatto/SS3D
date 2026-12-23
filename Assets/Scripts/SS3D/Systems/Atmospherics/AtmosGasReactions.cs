@@ -89,29 +89,28 @@ namespace SS3D.Systems.Atmospherics
             return reactions;
         }
 
-        /// <summary>One tick of every recipe over the active cells, in place.</summary>
-        public void Run(NativeArray<int> activeCells, NativeArray<float> moles, NativeArray<AtmosCellMeta> cellMeta,
-            NativeArray<float> burnIntensity, NativeArray<float> specificHeats, int gasTypeCount, float deltaTime)
+        /// <summary>One tick of every recipe over the active cells, in place, after <paramref name="after"/>.</summary>
+        public JobHandle Schedule(ShareGasCells cells, NativeArray<int> activeCells, JobHandle after)
         {
             if (Count == 0)
-                return;
+                return after;
 
-            new ReactAtmosJob
+            return new ReactAtmosJob
             {
                 MaxGasTypes = Slots,
-                GasTypeCount = gasTypeCount,
+                GasTypeCount = cells.GasTypeCount,
                 ColdestKelvin = _coldestKelvin,
-                DeltaTime = deltaTime,
+                DeltaTime = cells.DeltaTime,
                 Reactions = _reactions,
                 Uses = _uses,
                 Makes = _makes,
                 ActiveCells = activeCells,
-                SpecificHeat = specificHeats,
-                Moles = moles,
-                CellMeta = cellMeta,
-                BurnIntensity = burnIntensity,
+                SpecificHeat = cells.SpecificHeat,
+                Moles = cells.MolesRead,
+                CellMeta = cells.CellMeta,
+                BurnIntensity = cells.BurnIntensity,
                 Ran = _ran,
-            }.Schedule().Complete();
+            }.Schedule(after);
         }
 
         /// <summary>Moles of gas slot <paramref name="gas"/> the cells' reactions made, less used, that the ledger hasn't booked yet.</summary>

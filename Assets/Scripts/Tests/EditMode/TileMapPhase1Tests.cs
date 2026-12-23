@@ -1,3 +1,4 @@
+using FishNet.Serializing;
 using NUnit.Framework;
 using SS3D.Core;
 using SS3D.Data.AssetDatabases;
@@ -56,13 +57,14 @@ namespace EditorTests
             try
             {
                 SubSystems.Register(tileSubSystem);
-                SetSyncField(placed, "_syncAssetId", assetId);
-                SetSyncField(placed, "_syncOriginX", 3);
-                SetSyncField(placed, "_syncOriginY", 7);
-                SetSyncField(placed, "_syncWorldOriginX", 3);
-                SetSyncField(placed, "_syncWorldOriginY", 7);
-                SetSyncField(placed, "_syncDirection", Direction.East);
-                SetSyncField(placed, "_syncMapId", 2);
+                SetSyncField(placed, "_syncIdentity", new PlacedTileIdentity
+                {
+                    AssetId = assetId,
+                    Origin = new Vector2Int(3, 7),
+                    WorldOrigin = new Vector2Int(3, 7),
+                    Direction = Direction.East,
+                    MapId = 2,
+                });
 
                 MethodInfo applyIdentity = typeof(PlacedTileObject).GetMethod("ApplySyncedIdentity", BindingFlags.Instance | BindingFlags.NonPublic);
                 applyIdentity.Invoke(placed, null);
@@ -77,6 +79,31 @@ namespace EditorTests
             {
                 SubSystems.Unregister(tileSubSystem);
             }
+        }
+
+        [TestCase(0f)]
+        [TestCase(-37.5f)]
+        public void PlacedTileIdentity_ArrivesAsSent(float yaw)
+        {
+            PlacedTileIdentity sent = new()
+            {
+                AssetId = 517,
+                Origin = new Vector2Int(15, 0),
+                WorldOrigin = new Vector2Int(-1, 240),
+                Direction = Direction.NorthWest,
+                MapId = 2,
+                Yaw = yaw,
+            };
+
+            PooledWriter writer = WriterPool.Retrieve();
+            writer.WritePlacedTileIdentity(sent);
+            writer.WriteUInt8Unpacked(93); // What follows it in the message.
+            PooledReader reader = ReaderPool.Retrieve(writer.GetArraySegment(), null);
+
+            Assert.AreEqual(sent, reader.ReadPlacedTileIdentity());
+            Assert.AreEqual(93, reader.ReadUInt8Unpacked(), "it read more or less than was written");
+            WriterPool.Store(writer);
+            ReaderPool.Store(reader);
         }
 
         [Test]

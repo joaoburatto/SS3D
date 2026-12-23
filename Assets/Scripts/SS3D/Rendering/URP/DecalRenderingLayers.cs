@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace SS3D.Rendering.URP
 {
     /// <summary>
@@ -30,5 +32,15 @@ namespace SS3D.Rendering.URP
         public const uint BloodSpatter = 1u << 4;
 
         public static uint WithWorldDecals(uint existing) => existing | ReceiveWorldDecals;
+
+        /// <summary>
+        /// Adds <see cref="ReceiveWorldDecals"/> to every renderer under <paramref name="root"/>, so floor DecalProjectors
+        /// can hit tiles without painting characters (Default-only).
+        /// </summary>
+        public static void AddWorldDecals(GameObject root)
+        {
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+                renderer.renderingLayerMask = WithWorldDecals(renderer.renderingLayerMask);
+        }
     }
 }

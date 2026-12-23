@@ -134,13 +134,10 @@ namespace SS3D.Systems.Inputs
 
         private static bool IsPointerOverToolkitPanel()
         {
-            if (Documents.Count == 0)
-            {
-                return false;
-            }
-
+            // A pick answers for its whole panel, and documents in a row share theirs: one pick for the lot, or a HUD of
+            // six documents was picked six times a call.
             Vector2 screenPosition = GetPointerScreenPosition();
-
+            IPanel picked = null;
             for (int i = 0; i < Documents.Count; i++)
             {
                 UIDocument document = Documents[i];
@@ -152,21 +149,17 @@ namespace SS3D.Systems.Inputs
                 // Root may be created when the document is first enabled after RegisterDocument.
                 EnsureDocumentRootIgnoresPicks(document);
 
-                VisualElement root = document.rootVisualElement;
-                IPanel panel = root?.panel;
-                if (panel == null)
+                IPanel panel = document.rootVisualElement?.panel;
+                if (panel == null || panel == picked)
                 {
                     continue;
                 }
 
-                Vector2 panelPosition = ScreenToPanel(panel, screenPosition);
-                VisualElement picked = panel.Pick(panelPosition);
-                if (picked == null || picked == root)
+                picked = panel;
+                if (panel.Pick(ScreenToPanel(panel, screenPosition)) != null)
                 {
-                    continue;
+                    return true;
                 }
-
-                return true;
             }
 
             return false;
@@ -183,20 +176,18 @@ namespace SS3D.Systems.Inputs
                 return false;
             }
 
-            Vector2 screenPosition = Mouse.current != null
-                ? Mouse.current.position.ReadValue()
-                : (Vector2)Input.mousePosition;
-
+            // Not RaycastAll: it picks the UI Toolkit panels again for hits this leaves out.
+            PointerEventData pointer = new(eventSystem) { position = GetPointerScreenPosition() };
             RaycastScratch.Clear();
-            eventSystem.RaycastAll(
-                new PointerEventData(eventSystem) { position = screenPosition },
-                RaycastScratch);
-
-            for (int i = 0; i < RaycastScratch.Count; i++)
+            foreach (BaseRaycaster raycaster in RaycasterManager.GetRaycasters())
             {
-                if (RaycastScratch[i].module is GraphicRaycaster)
+                if (raycaster is GraphicRaycaster && raycaster.IsActive())
                 {
-                    return true;
+                    raycaster.Raycast(pointer, RaycastScratch);
+                    if (RaycastScratch.Count > 0)
+                    {
+                        return true;
+                    }
                 }
             }
 

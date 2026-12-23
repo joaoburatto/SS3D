@@ -226,13 +226,8 @@ namespace SS3D.Systems.Atmospherics
                 return 0d;
             }
 
-            double total = 0d;
             // Cell-major, a slot of MaxGasTypes a cell (GasMixture.GetMoleIndex).
-            NativeArray<float>.ReadOnly moles = _simulation.MolesRead;
-            for (int at = gas; at < moles.Length; at += AtmosConstants.MaxGasTypes)
-            {
-                total += moles[at];
-            }
+            double total = GasTotalJob.Of(_simulation.MolesRead, gas, AtmosConstants.MaxGasTypes);
 
             // What left or changed in the cells and isn't booked yet is still theirs to the census.
             return total + _simulation.Losses.Unbooked(gas) - _simulation.Reactions.Unbooked(gas);

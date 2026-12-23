@@ -94,7 +94,9 @@ bindings. Space-held run (owner, 2026-12-04) is newer than that doc, which lists
   `UIDocument` as a hit, including `PickingMode.Ignore` layout roots. Fullscreen shells (map editor)
   then look like invisible UI and cancel world placement on mouse-up. `InputInterface` uses
   `panel.Pick` for UITK (honours Ignore) and only `GraphicRaycaster` hits for uGUI — never the
-  parameterless `IsPointerOverGameObject()` shortcut.
+  parameterless `IsPointerOverGameObject()` shortcut. It also stays off `EventSystem.RaycastAll`, which picks
+  every UITK panel again, and picks a panel once however many documents share it: the HUD's six were picked
+  about 20 times a frame. Hit 2026-12-23.
 - **Registered `UIDocument` root steals picks:** the document root defaults to `PickingMode.Position` and
   often fills the screen (Main HUD). Even with content `display:none` / Ignore children, `panel.Pick`
   hits the root. `RegisterDocument` forces the root to `Ignore`; content must opt in with Position.

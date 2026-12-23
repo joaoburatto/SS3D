@@ -1,8 +1,8 @@
-using System;
 using System.Collections.Generic;
 using SS3D.Systems.Atmospherics.Jobs;
 using SS3D.Systems.Tile;
 using Unity.Collections;
+using Unity.Jobs;
 using UnityEngine;
 
 namespace SS3D.Systems.Atmospherics
@@ -41,12 +41,6 @@ namespace SS3D.Systems.Atmospherics
 
         private readonly Dictionary<TileCoord, float> _levels = new();
         private readonly List<TileCoord> _gone = new();
-        // Cells still charring. A room that has evened out hot drops out of the simulation's active list, but its heat
-        // keeps charring it, so cells stay here until they cool.
-        private readonly HashSet<int> _hotCells = new();
-        private readonly List<int> _cooled = new();
-        private TileCoord[] _coordByCell = Array.Empty<TileCoord>();
-        private int _mappedCellCount = -1;
 
         /// <summary>A level crossed a byte step, or a cell went away, since <see cref="TakeSnapshot"/>.</summary>
         public bool Dirty { get; private set; }
@@ -66,43 +60,29 @@ namespace SS3D.Systems.Atmospherics
             return flame + heat;
         }
 
-        /// <summary>Adds <paramref name="seconds"/> of exposure to every burning or hot cell.</summary>
+        /// <summary>
+        /// Adds <paramref name="seconds"/> of exposure to every burning or hot cell, asleep ones too: a room that has evened out
+        /// hot stops simulating, but its heat keeps charring it.
+        /// </summary>
         public void Accumulate(AtmosSimulation simulation, float seconds)
         {
-            NativeArray<int> active = simulation.ActiveCells;
             NativeArray<float>.ReadOnly burn = simulation.BurnIntensity;
             NativeArray<AtmosCellMeta>.ReadOnly meta = simulation.CellMeta;
-            if (!meta.IsCreated)
+            if (!meta.IsCreated || !burn.IsCreated)
                 return;
 
-            if (active.IsCreated)
+            using var hot = new NativeList<int>(64, Allocator.TempJob);
+            new HotCellsJob
             {
-                for (int i = 0; i < active.Length; i++)
-                {
-                    int cell = active[i];
-                    if (CharRate(burn.IsCreated ? burn[cell] : 0f, meta[cell].Temperature) > 0f)
-                        _hotCells.Add(cell);
-                }
-            }
+                CellMeta = meta,
+                BurnIntensity = burn,
+                MinTemperature = HeatCharStartKelvin,
+                CellCount = simulation.CellCount,
+                Hot = hot,
+            }.Run();
 
-            _cooled.Clear();
-            foreach (int cell in _hotCells)
-            {
-                float rate = cell < meta.Length
-                    ? CharRate(burn.IsCreated && cell < burn.Length ? burn[cell] : 0f, meta[cell].Temperature)
-                    : 0f;
-                if (rate <= 0f)
-                {
-                    _cooled.Add(cell);
-                    continue;
-                }
-
-                if (TryGetCoord(simulation, cell, out TileCoord coord))
-                    Char(coord, rate * seconds);
-            }
-
-            foreach (int cell in _cooled)
-                _hotCells.Remove(cell);
+            foreach (int cell in hot)
+                Char(AtmosCellLayout.CoordOf(simulation, cell), CharRate(burn[cell], meta[cell].Temperature) * seconds);
         }
 
         /// <summary>Drops cells the simulation no longer has (a cleared map, a removed floor).</summary>
@@ -144,9 +124,6 @@ namespace SS3D.Systems.Atmospherics
         {
             Dirty |= _levels.Count > 0;
             _levels.Clear();
-            _hotCells.Clear();
-            _coordByCell = Array.Empty<TileCoord>();
-            _mappedCellCount = -1;
         }
 
         /// <summary>Every charred cell and its level.</summary>
@@ -202,34 +179,5 @@ namespace SS3D.Systems.Atmospherics
         public static TileCoord FromKey(long key) => new((int)(key >> 32), Unpack((int)key));
 
         public static Vector2Int Unpack(int packed) => new(packed >> 16, (short)(packed & 0xFFFF));
-
-        private bool TryGetCoord(AtmosSimulation simulation, int cell, out TileCoord coord)
-        {
-            if (_mappedCellCount != simulation.CellCount)
-                MapCells(simulation);
-
-            coord = cell < _coordByCell.Length ? _coordByCell[cell] : default;
-            // Cells are re-indexed when chunks load; a stale map is caught here and rebuilt once.
-            if (simulation.TryGetCellIndex(coord, out int mapped) && mapped == cell)
-                return true;
-
-            MapCells(simulation);
-            coord = cell < _coordByCell.Length ? _coordByCell[cell] : default;
-            return simulation.TryGetCellIndex(coord, out mapped) && mapped == cell;
-        }
-
-        private void MapCells(AtmosSimulation simulation)
-        {
-            if (_coordByCell.Length < simulation.CellCount)
-                _coordByCell = new TileCoord[simulation.CellCount];
-
-            TileCoord[] coords = _coordByCell;
-            simulation.ForEachCell((coord, index) =>
-            {
-                if (index < coords.Length)
-                    coords[index] = coord;
-            });
-            _mappedCellCount = simulation.CellCount;
-        }
     }
 }

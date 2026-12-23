@@ -11,7 +11,9 @@ using UnityEngine;
 namespace SS3D.Systems.Atmospherics
 {
     /// <summary>
-    /// Server-side turf gas grid. Owns native buffers and runs ShareGas.
+    /// Server-side turf gas grid. Owns the native buffers and runs <see cref="AtmosStep"/> over them, on worker threads and
+    /// ahead of the tick when <see cref="BeginTick"/> is called. So every member that reads or writes a buffer starts with
+    /// <see cref="Finish"/>, or gets it from one that does.
     /// </summary>
     [SS3D.Attributes.MatterReservoir] public sealed class AtmosSimulation : System.IDisposable
     {
@@ -46,38 +48,33 @@ namespace SS3D.Systems.Atmospherics
         private NativeList<int> _workingSet;
         private NativeList<int2> _openSeams;
         private NativeList<int> _mixedCells;
-
-        public AtmosLosses Losses { get; } = new();
-        public AtmosGasReactions Reactions { get; }
+        private NativeArray<int> _substeps;
+        private readonly AtmosLosses _losses = new();
+        private readonly AtmosGasReactions _reactions;
+        private JobHandle _step;
+        private bool _stepRunning;
+        private bool _tickBegun;
         private int _cellCount;
 
+        public AtmosLosses Losses { get { Finish(); return _losses; } }
+        public AtmosGasReactions Reactions { get { Finish(); return _reactions; } }
         public int CellCount => _cellCount;
-        public int ActiveCellCount => _activeCells.IsCreated ? _activeCells.Length : 0;
+        public int ActiveCellCount => ActiveCells.Length;
         public int GasTypeCount => _gasTypeCount;
         public int MapId => _mapId;
         public IReadOnlyList<TileChunkRef> Chunks => _chunks;
 
         /// <summary>Substeps the latest tick ran.</summary>
-        public int LastSubsteps { get; private set; }
+        public int LastSubsteps { get { Finish(); return _substeps[0]; } }
 
         /// <summary>Indices of Active/Semiactive cells after the latest tick. Empty when disposed.</summary>
-        public NativeArray<int> ActiveCells =>
-            _activeCells.IsCreated ? _activeCells.AsArray() : default;
+        public NativeArray<int> ActiveCells { get { Finish(); return _activeCells.IsCreated ? _activeCells.AsArray() : default; } }
 
-        public NativeArray<float>.ReadOnly MolesRead =>
-            _molesRead.IsCreated ? _molesRead.AsReadOnly() : default;
-
-        public NativeArray<AtmosCellMeta>.ReadOnly CellMeta =>
-            _cellMeta.IsCreated ? _cellMeta.AsReadOnly() : default;
-
-        public NativeArray<AtmosNeighbours>.ReadOnly Neighbours =>
-            _neighbours.IsCreated ? _neighbours.AsReadOnly() : default;
-
-        public NativeArray<float>.ReadOnly BurnIntensity =>
-            _burnIntensity.IsCreated ? _burnIntensity.AsReadOnly() : default;
-
-        public NativeArray<AtmosEdgeFlow>.ReadOnly EdgeFlow =>
-            _edgeFlow.IsCreated ? _edgeFlow.AsReadOnly() : default;
+        public NativeArray<float>.ReadOnly MolesRead => View(_molesRead);
+        public NativeArray<AtmosCellMeta>.ReadOnly CellMeta => View(_cellMeta);
+        public NativeArray<AtmosNeighbours>.ReadOnly Neighbours => View(_neighbours);
+        public NativeArray<float>.ReadOnly BurnIntensity => View(_burnIntensity);
+        public NativeArray<AtmosEdgeFlow>.ReadOnly EdgeFlow => View(_edgeFlow);
 
         public AtmosSimulation(ITileQueryService query, int mapId, int gasTypeCount, float[] specificHeats = null, float[] molarMasses = null,
             AtmosGasReactions reactions = null, TileSeams seams = null)
@@ -91,9 +88,26 @@ namespace SS3D.Systems.Atmospherics
             _workingSet = new NativeList<int>(Allocator.Persistent);
             _openSeams = new NativeList<int2>(Allocator.Persistent);
             _mixedCells = new NativeList<int>(Allocator.Persistent);
+            _substeps = new NativeArray<int>(1, Allocator.Persistent);
             _specificHeats = BuildSpecificHeats(specificHeats);
             _molarMasses = BuildMolarMasses(molarMasses);
-            Reactions = reactions ?? AtmosGasReactions.PlasmaFireOnly();
+            _reactions = reactions ?? AtmosGasReactions.PlasmaFireOnly();
+        }
+
+        // Waits for a step still running on worker threads: its buffers are being written until then.
+        private void Finish()
+        {
+            if (!_stepRunning)
+                return;
+
+            _stepRunning = false;
+            _step.Complete();
+        }
+
+        private NativeArray<T>.ReadOnly View<T>(NativeArray<T> buffer) where T : struct
+        {
+            Finish();
+            return buffer.IsCreated ? buffer.AsReadOnly() : default;
         }
 
         private static NativeArray<float> BuildSpecificHeats(float[] overrides)
@@ -160,6 +174,7 @@ namespace SS3D.Systems.Atmospherics
 
         public bool TryGetCellTemperature(TileCoord coord, out float temperature)
         {
+            Finish();
             bool known = _coordToIndex.TryGetValue(coord, out int cellIndex);
             temperature = known ? _cellMeta[cellIndex].Temperature : 0f;
             return known;
@@ -167,6 +182,7 @@ namespace SS3D.Systems.Atmospherics
 
         public float GetCellPressure(TileCoord coord)
         {
+            Finish();
             if (!_coordToIndex.TryGetValue(coord, out int cellIndex))
                 return 0f;
 
@@ -175,6 +191,7 @@ namespace SS3D.Systems.Atmospherics
 
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosLedgerSite")] public bool TryRemoveMoles(TileCoord coord, GasId gasId, float requestedMoles, out float removed, out float sourceTemperature)
         {
+            Finish();
             removed = 0f;
             sourceTemperature = AtmosConstants.StandardTemperature;
 
@@ -196,6 +213,7 @@ namespace SS3D.Systems.Atmospherics
 
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosLedgerSite")] public bool TryAddMolesAtTemperature(TileCoord coord, GasId gasId, float moles, float temperature)
         {
+            Finish();
             if (moles <= 0f || !_coordToIndex.TryGetValue(coord, out int cellIndex))
                 return false;
 
@@ -226,6 +244,7 @@ namespace SS3D.Systems.Atmospherics
         /// </summary>
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosLedgerSite", "SS3D.Systems.Atmospherics.Pipes.AtmosGasMarkers")] public void HoldCell(TileCoord coord, float[] moles, float temperature)
         {
+            Finish();
             if (!_coordToIndex.TryGetValue(coord, out int cellIndex))
                 return;
 
@@ -270,6 +289,7 @@ namespace SS3D.Systems.Atmospherics
 
         public bool TryGetGasMoles(TileCoord coord, GasId gasId, out float moles)
         {
+            Finish();
             moles = 0f;
             if (!_coordToIndex.TryGetValue(coord, out int cellIndex))
                 return false;
@@ -289,6 +309,7 @@ namespace SS3D.Systems.Atmospherics
 
         public float GetCellPressure(int cellIndex)
         {
+            Finish();
             if (cellIndex < 0 || cellIndex >= _cellCount)
                 return 0f;
 
@@ -297,6 +318,7 @@ namespace SS3D.Systems.Atmospherics
 
         public float GetCellMoles(int cellIndex)
         {
+            Finish();
             if (cellIndex < 0 || cellIndex >= _cellCount)
                 return 0f;
 
@@ -311,6 +333,7 @@ namespace SS3D.Systems.Atmospherics
         /// <summary>A cell's gas heat capacity (J/K): Σ moles × specific heat.</summary>
         public float GetCellHeatCapacity(int cellIndex)
         {
+            Finish();
             float heatCapacity = 0f;
             int baseIndex = cellIndex * AtmosConstants.MaxGasTypes;
             for (int gasId = 0; gasId < _gasTypeCount; gasId++)
@@ -319,11 +342,12 @@ namespace SS3D.Systems.Atmospherics
             return heatCapacity;
         }
 
-        public AtmosCellState GetCellState(int cellIndex) => _cellMeta[cellIndex].State;
+        public AtmosCellState GetCellState(int cellIndex) => CellMeta[cellIndex].State;
 
         /// <summary>Adds many chunks at once: the buffers grow once, as growing copies every cell there is, and each tile is read once instead of seven times.</summary>
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosSubSystem")] public void CreateChunks(IEnumerable<TileChunkRef> chunkRefs)
         {
+            Finish();
             List<TileChunkRef> added = chunkRefs.Where(chunk => !_coordToIndex.ContainsKey(FirstTile(chunk.MapId, chunk.ChunkKey))).Distinct().ToList();
             if (added.Count == 0)
                 return;
@@ -337,6 +361,7 @@ namespace SS3D.Systems.Atmospherics
 
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosSubSystem", "SS3D.Systems.Atmospherics.AtmosTileObserver")] public void CreateChunk(TileChunkRef chunkRef)
         {
+            Finish();
             if (_coordToIndex.ContainsKey(FirstTile(chunkRef.MapId, chunkRef.ChunkKey)))
                 return;
 
@@ -367,6 +392,7 @@ namespace SS3D.Systems.Atmospherics
 
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosTileObserver")] public void UpdateCell(TileCoord coord)
         {
+            Finish();
             if (!_coordToIndex.TryGetValue(coord, out int cellIndex))
                 return;
 
@@ -398,6 +424,7 @@ namespace SS3D.Systems.Atmospherics
 
         public void ActivateRegion(TileCoord coord, int radius)
         {
+            Finish();
             for (int dx = -radius; dx <= radius; dx++)
             {
                 for (int dy = -radius; dy <= radius; dy++)
@@ -428,8 +455,17 @@ namespace SS3D.Systems.Atmospherics
             _pendingRefresh.Add(coord);
         }
 
-        [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosSubSystem")] public void Tick(float deltaTime)
+        /// <summary>
+        /// Gives the next <see cref="Tick"/> a head start: the same step, begun now on worker threads. Reading or writing a cell
+        /// before that tick waits for it, and what is written then counts from the step after.
+        /// </summary>
+        [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosSubSystem")] public void BeginTick(float deltaTime)
         {
+            if (_tickBegun)
+                return;
+
+            Finish();
+            _tickBegun = true;
             FlushPendingRefresh();
 
             if (_cellCount == 0)
@@ -441,17 +477,21 @@ namespace SS3D.Systems.Atmospherics
             if (_activeCells.Length == 0)
                 return;
 
-            BuildWorkingSet();
-            LastSubsteps = GetEdgeFlowSubsteps();
-            RunShareGas(LastSubsteps, deltaTime);
-            RunReactJob(deltaTime);
-            RunConductHeatJob(deltaTime);
+            _step = AtmosStep.Schedule(GetStepBuffers(deltaTime), _cellCount, _activeCells, _workingSet, _reactions, GetSeamFlow());
+            _stepRunning = true;
+        }
 
-            RefreshActiveListFromWorkingSet();
+        /// <summary>One tick, all done when this returns; <see cref="BeginTick"/> may have begun it.</summary>
+        [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosSubSystem")] public void Tick(float deltaTime)
+        {
+            BeginTick(deltaTime);
+            Finish();
+            _tickBegun = false;
         }
 
         public bool TryGetCellDebugInfo(TileCoord coord, out AtmosCellDebugInfo info)
         {
+            Finish();
             info = default;
             if (!_coordToIndex.TryGetValue(coord, out int cellIndex))
                 return false;
@@ -476,6 +516,7 @@ namespace SS3D.Systems.Atmospherics
 
         public float GetTotalMoles()
         {
+            Finish();
             float total = 0f;
             for (int i = 0; i < _molesRead.Length; i++)
                 total += _molesRead[i];
@@ -488,6 +529,7 @@ namespace SS3D.Systems.Atmospherics
         /// </summary>
         public float GetTotalThermalEnergy()
         {
+            Finish();
             float total = 0f;
             for (int cellIndex = 0; cellIndex < _cellCount; cellIndex++)
                 total += GetCellHeatCapacity(cellIndex) * _cellMeta[cellIndex].Temperature;
@@ -509,6 +551,7 @@ namespace SS3D.Systems.Atmospherics
 
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosLedgerSite")] public void DebugAddMoles(TileCoord coord, GasId gasId, float moles)
         {
+            Finish();
             if (!_coordToIndex.TryGetValue(coord, out int cellIndex))
                 return;
 
@@ -523,10 +566,11 @@ namespace SS3D.Systems.Atmospherics
         }
 
         public float GetMoles(TileCoord coord, GasId gasId) =>
-            _coordToIndex.TryGetValue(coord, out int cellIndex) ? _molesRead[GasMixture.GetMoleIndex(cellIndex, gasId)] : 0f;
+            TryGetGasMoles(coord, gasId, out float moles) ? moles : 0f;
 
         [SS3D.Attributes.SingleWriter("SS3D.Systems.Atmospherics.AtmosLedgerSite")] public void SetTemperature(TileCoord coord, float temperature)
         {
+            Finish();
             if (!_coordToIndex.TryGetValue(coord, out int cellIndex))
                 return;
 
@@ -545,6 +589,7 @@ namespace SS3D.Systems.Atmospherics
 
         public void Dispose()
         {
+            Finish();
             if (_molesRead.IsCreated) _molesRead.Dispose();
             if (_molesWrite.IsCreated) _molesWrite.Dispose();
             if (_cellMeta.IsCreated) _cellMeta.Dispose();
@@ -557,8 +602,9 @@ namespace SS3D.Systems.Atmospherics
             if (_liveEdges.IsCreated) _liveEdges.Dispose();
             if (_specificHeats.IsCreated) _specificHeats.Dispose();
             if (_molarMasses.IsCreated) _molarMasses.Dispose();
-            Reactions.Dispose();
-            Losses.Dispose();
+            if (_substeps.IsCreated) _substeps.Dispose();
+            _reactions.Dispose();
+            _losses.Dispose();
             if (_activeCells.IsCreated) _activeCells.Dispose();
             if (_workingSet.IsCreated) _workingSet.Dispose();
             if (_openSeams.IsCreated) _openSeams.Dispose();
@@ -747,28 +793,10 @@ namespace SS3D.Systems.Atmospherics
         private AtmosSeamFlow GetSeamFlow() => new()
         {
             Open = _openSeams.AsArray(), Mixed = _mixedCells, Moles = _molesRead, MolesWrite = _molesWrite, Cells = _cellMeta,
-            CellsWrite = _cellMetaWrite, SpecificHeats = _specificHeats, Vented = Losses.Vented,
+            CellsWrite = _cellMetaWrite, SpecificHeats = _specificHeats, Vented = _losses.Vented,
             MaxGasTypes = AtmosConstants.MaxGasTypes, GasTypeCount = _gasTypeCount, SpaceTemperature = AtmosConstants.SpaceTemperature,
+            Substeps = _substeps,
         };
-
-        private void BuildWorkingSet() => new WorkingSetJob
-        {
-            ActiveCells = _activeCells.AsArray(),
-            Neighbours = _neighbours,
-            CellMeta = _cellMeta,
-            CellCount = _cellCount,
-            WorkingSet = _workingSet,
-            EdgeFlow = _edgeFlow,
-            LiveEdges = _liveEdges,
-        }.Run();
-
-        private void RefreshActiveListFromWorkingSet() => new KeepActiveCellsJob
-        {
-            WorkingSet = _workingSet.AsArray(),
-            CellMeta = _cellMeta,
-            BurnIntensity = _burnIntensity,
-            ActiveCells = _activeCells,
-        }.Run();
 
         private void QueueActivate(int cellIndex)
         {
@@ -778,70 +806,26 @@ namespace SS3D.Systems.Atmospherics
             _pendingActivate.Add(cellIndex);
         }
 
-        private int GetEdgeFlowSubsteps()
+        private ShareGasCells GetStepBuffers(float deltaTime) => new()
         {
-            using var substeps = new NativeArray<int>(1, Allocator.TempJob);
-            new EdgeFlowSubstepsJob
-            {
-                ActiveCells = _activeCells.AsArray(),
-                CellMeta = _cellMeta,
-                Neighbours = _neighbours,
-                EdgeFlow = _edgeFlow,
-                Moles = _molesRead,
-                MaxGasTypes = AtmosConstants.MaxGasTypes,
-                GasTypeCount = _gasTypeCount,
-                Substeps = substeps,
-            }.Run();
-            return substeps[0];
-        }
-
-        private void RunShareGas(int substeps, float deltaTime)
-        {
-            var cells = new ShareGasCells
-            {
-                MolesRead = _molesRead,
-                MolesWrite = _molesWrite,
-                CellMeta = _cellMeta,
-                CellMetaWrite = _cellMetaWrite,
-                Neighbours = _neighbours,
-                SpecificHeat = _specificHeats,
-                LiveEdges = _liveEdges,
-                EnergyScratch = _energyScratch,
-                BurnIntensity = _burnIntensity,
-                EdgeFlow = _edgeFlow,
-                EdgeScratch = _edgeScratch,
-                Vented = Losses.Vented,
-                MaxGasTypes = AtmosConstants.MaxGasTypes,
-                GasTypeCount = _gasTypeCount,
-                SpaceTemperature = AtmosConstants.SpaceTemperature,
-            };
-
-            ShareGas.Run(cells, _workingSet.AsArray(), _activeCells.AsArray(), GetSeamFlow(), substeps, deltaTime);
-        }
-
-        private void RunReactJob(float deltaTime) => Reactions.Run(_activeCells.AsArray(), _molesRead, _cellMeta, _burnIntensity,
-            _specificHeats, _gasTypeCount, deltaTime);
-
-        private void RunConductHeatJob(float deltaTime)
-        {
-            var job = new ConductHeatJob
-            {
-                ActiveCells = _activeCells.AsArray(),
-                WorkingSet = _workingSet.AsArray(),
-                Moles = _molesRead,
-                CellMeta = _cellMeta,
-                Neighbours = _neighbours,
-                SpecificHeat = _specificHeats,
-                CellMetaWrite = _cellMetaWrite,
-                EnergyScratch = _energyScratch,
-                MaxGasTypes = AtmosConstants.MaxGasTypes,
-                GasTypeCount = _gasTypeCount,
-                DeltaTime = deltaTime,
-                SpaceTemperature = AtmosConstants.SpaceTemperature,
-            };
-
-            job.Schedule().Complete();
-        }
+            MolesRead = _molesRead,
+            MolesWrite = _molesWrite,
+            CellMeta = _cellMeta,
+            CellMetaWrite = _cellMetaWrite,
+            Neighbours = _neighbours,
+            SpecificHeat = _specificHeats,
+            LiveEdges = _liveEdges,
+            EnergyScratch = _energyScratch,
+            BurnIntensity = _burnIntensity,
+            EdgeFlow = _edgeFlow,
+            EdgeScratch = _edgeScratch,
+            Vented = _losses.Vented,
+            Substeps = _substeps,
+            MaxGasTypes = AtmosConstants.MaxGasTypes,
+            GasTypeCount = _gasTypeCount,
+            SpaceTemperature = AtmosConstants.SpaceTemperature,
+            DeltaTime = deltaTime,
+        };
 
         private void ResizeBuffers(int cellCount)
         {

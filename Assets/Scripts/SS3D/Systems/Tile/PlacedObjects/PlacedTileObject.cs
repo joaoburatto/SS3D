@@ -59,7 +59,7 @@ namespace SS3D.Systems.Tile
             ServerVisualsUtility.DisableRenderingComponents(placedGameObject);
 #endif
 
-            StampWorldDecalReceivers(placedGameObject);
+            DecalRenderingLayers.AddWorldDecals(placedGameObject);
             Vector3 placedPosition = tileObjectSo.GetPlacedWorldPosition(worldPosition);
             frame.Place(placedGameObject.transform, placedPosition, Quaternion.Euler(0, TileHelper.GetRotationAngle(dir) + yaw, 0));
 
@@ -79,6 +79,7 @@ namespace SS3D.Systems.Tile
             }
 
             placedObject.Setup(tileObjectSo, origin, worldPosition, dir, mapId, yaw);
+            placedObject._visibilityFromLoad = copy != null;
 
             if (InstanceFinder.ServerManager != null)
             {
@@ -112,23 +113,10 @@ namespace SS3D.Systems.Tile
         private int _mapId;
         private float _yawOffset;
 
-        private readonly SyncVar<ushort> _syncAssetId = new(TileAssetCatalog.InvalidAssetId);
+        // Placed by a map load, whose last pass (TileMapLoadFinish.HostVisibility) covers every object: none asks before it.
+        private bool _visibilityFromLoad;
 
-        private readonly SyncVar<int> _syncOriginX = new();
-
-        private readonly SyncVar<int> _syncOriginY = new();
-
-        private readonly SyncVar<int> _syncWorldOriginX = new();
-
-        private readonly SyncVar<int> _syncWorldOriginY = new();
-
-        private readonly SyncVar<Direction> _syncDirection = new();
-
-        private readonly SyncVar<TileLayer> _syncLayer = new();
-
-        private readonly SyncVar<int> _syncMapId = new();
-
-        private readonly SyncVar<float> _syncYawOffset = new();
+        private readonly SyncVar<PlacedTileIdentity> _syncIdentity = new(PlacedTileIdentity.None);
 
         private static readonly TileCoord NotMoved = new(int.MinValue, int.MinValue, int.MinValue);
         private static readonly Vector2Int Lifted = new(int.MaxValue, int.MaxValue);
@@ -214,15 +202,7 @@ namespace SS3D.Systems.Tile
 
         private void Awake()
         {
-            _syncAssetId.OnChange += SyncAssetId;
-            _syncOriginX.OnChange += SyncOriginX;
-            _syncOriginY.OnChange += SyncOriginY;
-            _syncWorldOriginX.OnChange += SyncWorldOriginX;
-            _syncWorldOriginY.OnChange += SyncWorldOriginY;
-            _syncDirection.OnChange += SyncDirectionValue;
-            _syncLayer.OnChange += SyncLayerValue;
-            _syncMapId.OnChange += SyncMapIdValue;
-            _syncYawOffset.OnChange += SyncYawValue;
+            _syncIdentity.OnChange += SyncIdentity;
             _syncMovedTo.OnChange += SyncMovedTo;
             _syncIntegrityStage.OnChange += SyncIntegrityStage;
         }
@@ -269,25 +249,15 @@ namespace SS3D.Systems.Tile
         public override void OnStartClient()
         {
             base.OnStartClient();
-            StampWorldDecalReceivers(gameObject);
+            DecalRenderingLayers.AddWorldDecals(gameObject);
             ApplySyncedIdentity();
             if (ClientWallMounts.IsWallMount(this))
                 ClientWallMounts.Add(this);
             ClientSightTiles.Add(this);
-            NotifyIntegrityPresentation(IntegrityStage);
+            PresentIntegrityAtStart();
             // Pure clients never hit OnStartServer; apply cover hide once identity/map are ready.
             if (!IsServerInitialized)
                 RefreshHostVisibility();
-        }
-
-        /// <summary>
-        /// OR <see cref="DecalRenderingLayers.ReceiveWorldDecals"/> onto tile renderers so
-        /// floor DecalProjectors can hit tiles without painting characters (Default-only).
-        /// </summary>
-        private static void StampWorldDecalReceivers(GameObject root)
-        {
-            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
-                renderer.renderingLayerMask = DecalRenderingLayers.WithWorldDecals(renderer.renderingLayerMask);
         }
 
         /// <summary>
@@ -311,8 +281,9 @@ namespace SS3D.Systems.Tile
             PublishIdentityToNetwork();
             NetworkObject.OnObserversActive += HandleObserversActive;
             NetworkObject.OnHostVisibilityUpdated += HandleHostVisibilityUpdated;
-            RefreshHostVisibility();
-            NotifyIntegrityPresentation(IntegrityStage);
+            if (!_visibilityFromLoad)
+                RefreshHostVisibility();
+            PresentIntegrityAtStart();
         }
 
         public override void OnStopServer()
@@ -328,7 +299,8 @@ namespace SS3D.Systems.Tile
 
         private void HandleObserversActive(NetworkObject _)
         {
-            RefreshHostVisibility();
+            if (!_visibilityFromLoad)
+                RefreshHostVisibility();
         }
 
         /// <summary>
@@ -365,6 +337,8 @@ namespace SS3D.Systems.Tile
         /// </summary>
         public void RefreshHostVisibility()
         {
+            _visibilityFromLoad = false;
+
             // Guard NetworkObject before IsClient — FishNet's IsClient reads _networkObjectCache
             // with no null check (same pitfall as bare IsServer). Hit opening Map Editor 2026-07-28.
             if (NetworkObject == null || !NetworkObject.IsSpawned)
@@ -500,36 +474,20 @@ namespace SS3D.Systems.Tile
                 Log.Warning(this, "Could not resolve compact asset id for {tileName}", Logs.Generic, _tileObjectSo.NameString);
             }
 
-            _syncAssetId.Value = assetId;
-            _syncOriginX.Value = _origin.x;
-            _syncOriginY.Value = _origin.y;
-            _syncWorldOriginX.Value = _worldOrigin.x;
-            _syncWorldOriginY.Value = _worldOrigin.y;
-            _syncDirection.Value = _dir;
-            _syncLayer.Value = _tileObjectSo.layer;
-            _syncMapId.Value = _mapId;
-            _syncYawOffset.Value = _yawOffset;
+            _syncIdentity.Value = new PlacedTileIdentity
+            {
+                AssetId = assetId,
+                Origin = _origin,
+                WorldOrigin = _worldOrigin,
+                Direction = _dir,
+                MapId = _mapId,
+                Yaw = _yawOffset,
+            };
         }
 
-        private void SyncAssetId(ushort _, ushort __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
-
-        private void SyncOriginX(int _, int __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
-
-        private void SyncOriginY(int _, int __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
-
-        private void SyncWorldOriginX(int _, int __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
-
-        private void SyncWorldOriginY(int _, int __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
-
-        private void SyncDirectionValue(Direction _, Direction __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
-
-        private void SyncLayerValue(TileLayer _, TileLayer __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
-
-        private void SyncMapIdValue(int _, int __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
+        private void SyncIdentity(PlacedTileIdentity _, PlacedTileIdentity __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
 
         private void SyncMovedTo(TileCoord _, TileCoord __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
-
-        private void SyncYawValue(float _, float __, bool asServer) => ApplySyncedIdentityIfClient(asServer);
 
         private void ApplySyncedIdentityIfClient(bool asServer)
         {
@@ -541,14 +499,15 @@ namespace SS3D.Systems.Tile
 
         private void ApplySyncedIdentity()
         {
-            if (_syncAssetId.Value == TileAssetCatalog.InvalidAssetId)
+            PlacedTileIdentity identity = _syncIdentity.Value;
+            if (identity.AssetId == TileAssetCatalog.InvalidAssetId)
                 return;
 
             TileSubSystem tileSystem = SubSystems.Get<TileSubSystem>();
             if (tileSystem == null)
                 return;
 
-            GenericObjectSo asset = tileSystem.GetAsset(_syncAssetId.Value);
+            GenericObjectSo asset = tileSystem.GetAsset(identity.AssetId);
             if (asset is not TileObjectSo tileObjectSo)
                 return;
 
@@ -559,18 +518,18 @@ namespace SS3D.Systems.Tile
             if (movedTile && !IsLifted)
                 tileSystem.NotifyClientPlacedObjectStopped(this);
 
-            _origin = new Vector2Int(_syncOriginX.Value, _syncOriginY.Value);
-            _worldOrigin = new Vector2Int(_syncWorldOriginX.Value, _syncWorldOriginY.Value);
-            _mapId = _syncMapId.Value;
+            _origin = identity.Origin;
+            _worldOrigin = identity.WorldOrigin;
+            _mapId = identity.MapId;
             if (movedTo != NotMoved)
                 ApplyMove(movedTo, reparent: _clientRegistered);
 
             IsLifted = lifted;
-            _dir = _syncDirection.Value;
+            _dir = identity.Direction;
             if (movedTile && !lifted)
                 tileSystem.NotifyClientPlacedObjectStarted(this);
 
-            _yawOffset = _syncYawOffset.Value;
+            _yawOffset = identity.Yaw;
             _asset = tileObjectSo.PrefabAsset;
             _connector ??= GetComponent<IAdjacencyConnector>();
 
@@ -651,6 +610,13 @@ namespace SS3D.Systems.Tile
         bool IQueuedIntegrityPresentation.PresentationQueued { get; set; }
 
         void IQueuedIntegrityPresentation.PresentQueuedIntegrity() => ApplyIntegrityPresentation(IntegrityStage);
+
+        // An intact object looks it already. Queued, a loaded station's worth of them held up the damage behind them.
+        private void PresentIntegrityAtStart()
+        {
+            if (IntegrityStage != StructuralIntegrityStage.Intact)
+                NotifyIntegrityPresentation(IntegrityStage);
+        }
 
         private void NotifyIntegrityPresentation(StructuralIntegrityStage stage)
         {
@@ -735,7 +701,7 @@ namespace SS3D.Systems.Tile
             if (NetworkObject == null || !NetworkObject.IsSpawned || !IsServerInitialized)
                 return;
 
-            _syncYawOffset.Value = 0f;
+            SyncTurn();
             _syncMovedTo.Value = new TileCoord(mapId, Lifted);
         }
 
@@ -754,7 +720,16 @@ namespace SS3D.Systems.Tile
             _dir = dir;
 
             if (NetworkObject != null && NetworkObject.IsSpawned && IsServerInitialized)
-                _syncDirection.Value = dir;
+                SyncTurn();
+        }
+
+        // Only how it is turned: a move since it was placed is _syncMovedTo's.
+        private void SyncTurn()
+        {
+            PlacedTileIdentity identity = _syncIdentity.Value;
+            identity.Direction = _dir;
+            identity.Yaw = _yawOffset;
+            _syncIdentity.Value = identity;
         }
 
         /// <summary>Is this in front of the other object ?</summary>

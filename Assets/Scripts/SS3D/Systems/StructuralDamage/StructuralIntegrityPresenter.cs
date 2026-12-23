@@ -62,7 +62,6 @@ namespace SS3D.Systems.StructuralDamage
 
         private void Awake()
         {
-            _block = new MaterialPropertyBlock();
             CacheRenderers();
             UpdateOverlaySync();
         }
@@ -208,6 +207,10 @@ namespace SS3D.Systems.StructuralDamage
 
         internal void RefreshWallOverlayMesh()
         {
+            // A wall redraws at every join, and nearly all are whole.
+            if (!IsMarked(_applied) && !IsMarked(_frameApplied))
+                return;
+
             _pieces?.Sync();
             bool split = TryGetComponent(out PlacedTileObject placed) && StructuralHitResolver.HasSeparateFrame(placed);
             RefreshOverlayMeshes(_wallOverlays, _applied, glass: split);

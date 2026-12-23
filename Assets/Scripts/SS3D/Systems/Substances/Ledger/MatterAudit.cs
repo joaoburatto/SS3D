@@ -51,6 +51,12 @@ namespace SS3D.Systems.Substances
         public static bool Active => Auditing != null;
 
         /// <summary>
+        /// Whether <paramref name="stage"/> has an audit due within <paramref name="seconds"/>. A stage that begins part of its
+        /// work ahead of its tick doesn't then, or the census before would already hold what that part did.
+        /// </summary>
+        public static bool IsDueWithin(string stage, float seconds) => Enabled && (Due || Turns.IsDue(stage, Time.realtimeSinceStartup + seconds));
+
+        /// <summary>
         /// Starts auditing <paramref name="stage"/> if one is due; pair it with <see cref="End"/>. Returns whether it started.
         /// </summary>
         public static bool Begin(string stage, MatterLedger ledger)

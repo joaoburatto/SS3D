@@ -29,13 +29,23 @@ namespace SS3D.Systems.Atmospherics.Jobs
         public NativeArray<AtmosCellMeta> CellsWrite;
         [ReadOnly] public NativeArray<float> SpecificHeats;
 
-        /// <summary>What goes to a side that is space, as in <see cref="ShareGasCells"/>.</summary>
+        /// <summary>What goes to a side that is space, as <see cref="ShareGasCells.Vented"/>.</summary>
         public NativeArray<double> Vented;
         public int MaxGasTypes;
         public int GasTypeCount;
         public float SpaceTemperature;
 
-        public void Execute() => MixAll();
+        /// <summary>One element: the substeps this tick takes, as <see cref="ShareGasCells.Substeps"/>.</summary>
+        [ReadOnly] public NativeArray<int> Substeps;
+
+        /// <summary>The substep this job comes after, counted from zero; it does nothing when the tick takes fewer.</summary>
+        public int Substep;
+
+        public void Execute()
+        {
+            if (Substep < Substeps[0])
+                MixAll();
+        }
 
         /// <summary>Evens out the two cells of every open seam; those that weren't level go into <see cref="Mixed"/>.</summary>
         public void MixAll()

@@ -161,6 +161,9 @@ namespace SS3D.Core
         /// <summary>A pause owned by the channel's system (for example the atmos debug pause). Time doesn't build up while set.</summary>
         public bool Paused { get; set; }
 
+        /// <summary>Clock seconds until it next fires, while nothing pauses it.</summary>
+        public double SecondsToNextTick => IntervalSeconds - _elapsed;
+
         /// <summary>Times this channel has fired.</summary>
         public long TickCount { get; private set; }
 

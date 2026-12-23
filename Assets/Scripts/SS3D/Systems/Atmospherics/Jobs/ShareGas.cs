@@ -12,72 +12,75 @@ namespace SS3D.Systems.Atmospherics.Jobs
     /// after each substep (<see cref="AtmosSeamFlow"/>).
     /// <para>
     /// Every pass but the settling one writes only the cell it stands on, and reads what no other cell writes in that
-    /// pass. So a big working set spreads over threads, and the gas ends up the same whatever the thread count. As one
-    /// job, a leaking BoxStation held the main thread 44 ms every tick (2026-12-23).
+    /// pass. So a big working set spreads over threads, and the gas ends up the same whatever the thread count.
     /// </para>
     /// </summary>
     public static class ShareGas
     {
-        // Below this many cells the main thread is done sooner than workers would be woken.
-        private const int ThreadedFrom = 1024;
         private const int CellsPerBatch = 256;
 
         /// <summary>
-        /// One tick. Only edge flow has a wave to keep stable, so it alone runs <paramref name="substeps"/> times:
-        /// diffusion, settling and sleep run once, on the last, over the whole <paramref name="deltaTime"/>.
+        /// One tick, after <paramref name="after"/>. Only edge flow has a wave to keep stable, so it alone runs on substeps:
+        /// diffusion, settling and sleep run once, on the last, over the whole tick. With <paramref name="threaded"/> the
+        /// working set and the substep count may still be unknown here, as long as <paramref name="after"/> works them out;
+        /// without it every pass has run when this returns.
         /// </summary>
-        public static void Run(ShareGasCells cells, NativeArray<int> workingSet, NativeArray<int> activeCells, AtmosSeamFlow seams,
-            int substeps, float deltaTime)
+        public static JobHandle Run(ShareGasCells cells, NativeList<int> workingSet, NativeArray<int> activeCells, AtmosSeamFlow seams,
+            bool threaded, JobHandle after)
         {
-            float step = deltaTime / substeps;
-            int count = workingSet.Length;
-            bool threaded = count >= ThreadedFrom;
-            JobHandle done = default;
+            NativeArray<int> cellsToRun = threaded ? workingSet.AsDeferredJobArray() : workingSet.AsArray();
+            JobHandle done = after;
+            int substeps = threaded ? AtmosFluxConstants.MaxBreachSubsteps : cells.Substeps[0];
             for (int substep = 0; substep < substeps; substep++)
             {
-                done = Each(new SeedPass { Cells = cells, WorkingSet = workingSet }, count, threaded, done);
-                done = Each(new FlowPass { Cells = cells, WorkingSet = workingSet, DeltaTime = step }, count, threaded, done);
-                done = Each(new LimitPass { Cells = cells, WorkingSet = workingSet, DeltaTime = step }, count, threaded, done);
-                done = Each(new ApplyLimitPass { Cells = cells, WorkingSet = workingSet }, count, threaded, done);
-                done = Each(new MovePass { Cells = cells, WorkingSet = workingSet, DeltaTime = step }, count, threaded, done);
+                done = Each(new SeedPass { Cells = cells, WorkingSet = cellsToRun, Substep = substep }, workingSet, threaded, done);
+                done = Each(new FlowPass { Cells = cells, WorkingSet = cellsToRun, Substep = substep }, workingSet, threaded, done);
+                done = Each(new LimitPass { Cells = cells, WorkingSet = cellsToRun, Substep = substep }, workingSet, threaded, done);
+                done = Each(new ApplyLimitPass { Cells = cells, WorkingSet = cellsToRun, Substep = substep }, workingSet, threaded, done);
+                done = Each(new MovePass { Cells = cells, WorkingSet = cellsToRun, Substep = substep }, workingSet, threaded, done);
 
-                bool last = substep == substeps - 1;
-                var serial = new SettlePass { Cells = cells, WorkingSet = workingSet, ActiveCells = activeCells, StepTime = step, DeltaTime = last ? deltaTime : 0f };
+                var serial = new SettlePass { Cells = cells, WorkingSet = cellsToRun, ActiveCells = activeCells, Substep = substep };
                 if (threaded)
                     done = serial.Schedule(done);
                 else
                     serial.Run();
 
-                done = Each(new ResolvePass { Cells = cells, WorkingSet = workingSet }, count, threaded, done);
+                done = Each(new ResolvePass { Cells = cells, WorkingSet = cellsToRun, Substep = substep }, workingSet, threaded, done);
                 if (seams.Open.Length == 0)
                     continue;
 
+                seams.Substep = substep;
                 if (threaded)
                     done = seams.Schedule(done);
                 else
                     seams.Run();
             }
 
-            done.Complete();
+            return done;
         }
 
-        private static JobHandle Each<T>(T pass, int count, bool threaded, JobHandle after) where T : struct, IJobParallelFor
+        private static JobHandle Each<T>(T pass, NativeList<int> workingSet, bool threaded, JobHandle after)
+            where T : struct, IJobParallelFor, IJobParallelForDefer
         {
             if (threaded)
-                return pass.Schedule(count, CellsPerBatch, after);
+                return pass.Schedule(workingSet, CellsPerBatch, after);
 
-            pass.Run(count);
-            return default;
+            pass.Run(workingSet.Length);
+            return after;
         }
 
         [BurstCompile]
-        private struct SeedPass : IJobParallelFor
+        private struct SeedPass : IJobParallelFor, IJobParallelForDefer
         {
             public ShareGasCells Cells;
             [ReadOnly] public NativeArray<int> WorkingSet;
+            public int Substep;
 
             public void Execute(int index)
             {
+                if (Cells.IsOver(Substep))
+                    return;
+
                 int c = WorkingSet[index];
                 AtmosCellMeta meta = Cells.CellMeta[c];
 
@@ -107,14 +110,17 @@ namespace SS3D.Systems.Atmospherics.Jobs
 
         /// <summary>Advances the flow of the two edges a cell owns. Pressures come from the seed, so cell order never matters.</summary>
         [BurstCompile]
-        private struct FlowPass : IJobParallelFor
+        private struct FlowPass : IJobParallelFor, IJobParallelForDefer
         {
             public ShareGasCells Cells;
             [ReadOnly] public NativeArray<int> WorkingSet;
-            public float DeltaTime;
+            public int Substep;
 
             public void Execute(int index)
             {
+                if (Cells.IsOver(Substep))
+                    return;
+
                 int c = WorkingSet[index];
                 int live = Cells.LiveEdges[c];
                 AtmosEdgeFlow edges = Cells.EdgeFlow[c];
@@ -132,6 +138,7 @@ namespace SS3D.Systems.Atmospherics.Jobs
                 AtmosEdgeCellScratch scratchA = Cells.EdgeScratch[c];
                 AtmosEdgeCellScratch scratchB = Cells.EdgeScratch[neighbourIndex];
                 float pressureDiff = scratchA.Pressure - scratchB.Pressure;
+                float step = Cells.StepTime;
                 if (math.abs(pressureDiff) <= AtmosFluxConstants.EdgeFlowSettledPressure &&
                     math.abs(flow) < AtmosFluxConstants.EdgeFlowSettledFlow)
                     return 0f;
@@ -140,7 +147,7 @@ namespace SS3D.Systems.Atmospherics.Jobs
                 AtmosCellMeta metaB = Cells.CellMeta[neighbourIndex];
 
                 // Local wave speed follows temperature, so a fire cannot outrun the time step.
-                float maxWaveSpeedSquared = AtmosFluxConstants.EdgeFlowStabilityLimit / (DeltaTime * DeltaTime);
+                float maxWaveSpeedSquared = AtmosFluxConstants.EdgeFlowStabilityLimit / (step * step);
                 float waveSpeedSquared = AtmosFluxConstants.EdgeFlowWaveSpeed * AtmosFluxConstants.EdgeFlowWaveSpeed;
                 float heat = math.max(metaA.Temperature, metaB.Temperature) / AtmosFluxConstants.EdgeFlowReferenceTemperature;
                 float localSpeedSquared = math.max(waveSpeedSquared * heat, waveSpeedSquared);
@@ -148,8 +155,8 @@ namespace SS3D.Systems.Atmospherics.Jobs
                 float molesPerKilopascal = 1000f * metaA.Volume /
                     (AtmosFluxConstants.GasConstant * AtmosFluxConstants.EdgeFlowReferenceTemperature);
 
-                flow += DeltaTime * stiffness * waveSpeedSquared * molesPerKilopascal * pressureDiff;
-                flow *= 1f / (1f + (AtmosFluxConstants.EdgeFlowFriction * DeltaTime));
+                flow += step * stiffness * waveSpeedSquared * molesPerKilopascal * pressureDiff;
+                flow *= 1f / (1f + (AtmosFluxConstants.EdgeFlowFriction * step));
 
                 bool vacuumEdge = metaA.State == AtmosCellState.Vacuum || metaB.State == AtmosCellState.Vacuum;
                 float maxSpeed = vacuumEdge ? AtmosFluxConstants.EdgeFlowVacuumMaxSpeed : AtmosFluxConstants.EdgeFlowMaxSpeed;
@@ -160,21 +167,24 @@ namespace SS3D.Systems.Atmospherics.Jobs
 
         /// <summary>How far a cell's outflows are cut, so no more than a set share of its gas leaves in one substep.</summary>
         [BurstCompile]
-        private struct LimitPass : IJobParallelFor
+        private struct LimitPass : IJobParallelFor, IJobParallelForDefer
         {
             public ShareGasCells Cells;
             [ReadOnly] public NativeArray<int> WorkingSet;
-            public float DeltaTime;
+            public int Substep;
 
             public void Execute(int index)
             {
+                if (Cells.IsOver(Substep))
+                    return;
+
                 int c = WorkingSet[index];
                 float outflow = 0f;
                 for (int direction = 0; direction < 4; direction++)
                     outflow += math.max(0f, Cells.FlowOut(c, direction));
 
                 AtmosEdgeCellScratch scratch = Cells.EdgeScratch[c];
-                float leaving = outflow * DeltaTime;
+                float leaving = outflow * Cells.StepTime;
                 float allowed = scratch.TotalMoles * AtmosFluxConstants.EdgeFlowMaxOutflowFraction;
                 if (leaving <= allowed)
                     return;
@@ -185,13 +195,17 @@ namespace SS3D.Systems.Atmospherics.Jobs
         }
 
         [BurstCompile]
-        private struct ApplyLimitPass : IJobParallelFor
+        private struct ApplyLimitPass : IJobParallelFor, IJobParallelForDefer
         {
             public ShareGasCells Cells;
             [ReadOnly] public NativeArray<int> WorkingSet;
+            public int Substep;
 
             public void Execute(int index)
             {
+                if (Cells.IsOver(Substep))
+                    return;
+
                 int c = WorkingSet[index];
                 int live = Cells.LiveEdges[c];
                 AtmosEdgeFlow edges = Cells.EdgeFlow[c];
@@ -215,14 +229,17 @@ namespace SS3D.Systems.Atmospherics.Jobs
         /// so bulk flow never separates gases. Vacuum keeps none of what it is given; <see cref="SettlePass"/> books that.
         /// </summary>
         [BurstCompile]
-        private struct MovePass : IJobParallelFor
+        private struct MovePass : IJobParallelFor, IJobParallelForDefer
         {
             public ShareGasCells Cells;
             [ReadOnly] public NativeArray<int> WorkingSet;
-            public float DeltaTime;
+            public int Substep;
 
             public void Execute(int index)
             {
+                if (Cells.IsOver(Substep))
+                    return;
+
                 int c = WorkingSet[index];
                 AtmosCellMeta meta = Cells.CellMetaWrite[c];
                 if (Cells.LiveEdges[c] == 0 || meta.State == AtmosCellState.Vacuum)
@@ -233,7 +250,7 @@ namespace SS3D.Systems.Atmospherics.Jobs
                 bool moved = false;
                 for (int direction = 0; direction < 4; direction++)
                 {
-                    float share = Cells.ShareMoved(c, direction, DeltaTime, out int upwind);
+                    float share = Cells.ShareMoved(c, direction, Cells.StepTime, out int upwind);
                     if (share <= 0f)
                         continue;
 
@@ -268,13 +285,13 @@ namespace SS3D.Systems.Atmospherics.Jobs
             public ShareGasCells Cells;
             [ReadOnly] public NativeArray<int> WorkingSet;
             [ReadOnly] public NativeArray<int> ActiveCells;
-            public float StepTime;
-
-            /// <summary>Time since the last settling, or zero to only book the vented gas.</summary>
-            public float DeltaTime;
+            public int Substep;
 
             public void Execute()
             {
+                if (Cells.IsOver(Substep))
+                    return;
+
                 for (int w = 0; w < WorkingSet.Length; w++)
                 {
                     int c = WorkingSet[w];
@@ -282,7 +299,7 @@ namespace SS3D.Systems.Atmospherics.Jobs
                         BookVented(c);
                 }
 
-                if (DeltaTime <= 0f)
+                if (!Cells.IsOver(Substep + 1))
                     return;
 
                 for (int activeIndex = 0; activeIndex < ActiveCells.Length; activeIndex++)
@@ -293,7 +310,7 @@ namespace SS3D.Systems.Atmospherics.Jobs
             {
                 for (int direction = 0; direction < 4; direction++)
                 {
-                    float share = Cells.ShareMoved(vacuum, direction, StepTime, out int upwind);
+                    float share = Cells.ShareMoved(vacuum, direction, Cells.StepTime, out int upwind);
                     if (share <= 0f || upwind == vacuum)
                         continue;
 
@@ -453,7 +470,7 @@ namespace SS3D.Systems.Atmospherics.Jobs
 
                     float molesToTransfer = partialDiff * 1000f * self.Volume /
                         (self.Temperature * AtmosFluxConstants.GasConstant);
-                    molesToTransfer *= AtmosFluxConstants.DiffusionSpeed * DeltaTime;
+                    molesToTransfer *= AtmosFluxConstants.DiffusionSpeed * Cells.DeltaTime;
                     molesToTransfer = math.min(molesToTransfer, Cells.MolesWrite[selfMoleIndex]);
                     if (molesToTransfer <= 0f)
                         continue;
@@ -501,13 +518,17 @@ namespace SS3D.Systems.Atmospherics.Jobs
 
         /// <summary>Works the temperature out from the energy, then commits the cell into the authoritative read buffers.</summary>
         [BurstCompile]
-        private struct ResolvePass : IJobParallelFor
+        private struct ResolvePass : IJobParallelFor, IJobParallelForDefer
         {
             public ShareGasCells Cells;
             [ReadOnly] public NativeArray<int> WorkingSet;
+            public int Substep;
 
             public void Execute(int index)
             {
+                if (Cells.IsOver(Substep))
+                    return;
+
                 int c = WorkingSet[index];
                 int baseIndex = c * Cells.MaxGasTypes;
                 float heatCapacity = 0f;
@@ -562,9 +583,21 @@ namespace SS3D.Systems.Atmospherics.Jobs
         /// </summary>
         [NativeDisableParallelForRestriction] public NativeArray<double> Vented;
 
+        /// <summary>One element: the substeps this tick takes (<see cref="EdgeFlowSubstepsJob"/>).</summary>
+        [ReadOnly] public NativeArray<int> Substeps;
+
         public int MaxGasTypes;
         public int GasTypeCount;
         public float SpaceTemperature;
+
+        /// <summary>Seconds of the whole tick.</summary>
+        public float DeltaTime;
+
+        /// <summary>Seconds of one substep.</summary>
+        public float StepTime => DeltaTime / Substeps[0];
+
+        /// <summary>Whether the tick takes fewer substeps than this one, counted from zero.</summary>
+        public bool IsOver(int substep) => substep >= Substeps[0];
 
         public bool IsCell(int index) => index >= 0 && index < CellMeta.Length;
 

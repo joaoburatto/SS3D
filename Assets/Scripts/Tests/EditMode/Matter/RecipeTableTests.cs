@@ -93,8 +93,18 @@ namespace SS3D.Tests.EditMode.Matter
             using AtmosGasReactions reactions = AtmosGasReactions.From(table, _registry);
             Cell(moles, meta, plasma: 100f, oxygen: 10f);
 
+            var cells = new ShareGasCells
+            {
+                MolesRead = moles,
+                CellMeta = meta,
+                BurnIntensity = burn,
+                SpecificHeat = heats,
+                GasTypeCount = AtmosGasTable.SlotCount(_registry),
+                DeltaTime = 2f,
+            };
+
             // Two seconds at 1,000 K would burn all the plasma in one go; the oxygen is enough for 5 mol.
-            reactions.Run(active, moles, meta, burn, heats, AtmosGasTable.SlotCount(_registry), 2f);
+            reactions.Schedule(cells, active, default).Complete();
 
             Assert.That(reactions.Count, Is.EqualTo(2));
             Assert.That(moles[AtmosConstants.Oxygen.Value], Is.EqualTo(0f).Within(1e-4f));
@@ -103,7 +113,8 @@ namespace SS3D.Tests.EditMode.Matter
 
             // Short steps: the second recipe burns the same share of what the first left, so two act as a faster one.
             Cell(moles, meta, plasma: 10f, oxygen: 200f);
-            reactions.Run(active, moles, meta, burn, heats, AtmosGasTable.SlotCount(_registry), AtmosConstants.TickInterval);
+            cells.DeltaTime = AtmosConstants.TickInterval;
+            reactions.Schedule(cells, active, default).Complete();
             float burned = 10f - moles[AtmosConstants.Plasma.Value];
             Assert.That(200f - moles[AtmosConstants.Oxygen.Value], Is.EqualTo(2f * burned).Within(1e-3f));
             Assert.That(moles[AtmosConstants.CarbonDioxide.Value], Is.EqualTo(burned).Within(1e-4f));

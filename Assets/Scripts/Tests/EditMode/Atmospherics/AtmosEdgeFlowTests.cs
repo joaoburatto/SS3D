@@ -39,7 +39,7 @@ namespace EditorTests.Atmospherics
             Assert.That(sim.GetTotalThermalEnergy(), Is.EqualTo(energy).Within(0.5f).Percent);
         }
 
-        // Guards: a working set big enough for worker threads (ShareGas.ThreadedFrom) keeps every mole and ends the same every
+        // Guards: a working set big enough for worker threads (AtmosStep.ThreadedFrom) keeps every mole and ends the same every
         // run, so no pass writes a cell another one reads · Not cheaper because: every other atmos test's rooms stay on the main thread
         [Test]
         public void BigRoom_SpreadOverThreads_ConservesMolesAndRepeatsExactly()
