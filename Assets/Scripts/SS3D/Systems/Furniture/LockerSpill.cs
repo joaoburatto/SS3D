@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using SS3D.Systems.Entities.Dragging;
 using SS3D.Systems.Inventory.Containers;
 using SS3D.Systems.Inventory.Items;
 using UnityEngine;
@@ -69,15 +68,25 @@ namespace SS3D.Systems.Furniture
 
             // Asleep until a drag starts: BoxStation's 401 lockers ran this every physics step for nothing (1 ms a
             // frame, 2026-12-15).
-            DragRegistry.Changed += HandleDragChanged;
+            if (_draggable != null)
+            {
+                _draggable.DragChanged += HandleDragChanged;
+            }
+
             enabled = false;
         }
 
-        private void OnDestroy() => DragRegistry.Changed -= HandleDragChanged;
+        private void OnDestroy()
+        {
+            if (_draggable != null)
+            {
+                _draggable.DragChanged -= HandleDragChanged;
+            }
+        }
 
         private void HandleDragChanged()
         {
-            bool dragged = _draggable != null && _draggable.Dragged;
+            bool dragged = _draggable.Dragged;
             if (dragged && !enabled)
             {
                 _last = transform.position;

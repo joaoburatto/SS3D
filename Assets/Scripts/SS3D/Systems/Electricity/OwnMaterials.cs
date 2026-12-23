@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SS3D.Attributes;
 using SS3D.Rendering.URP;
 using SS3D.Systems.Furniture;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace SS3D.Systems.Electricity
     [DisallowMultipleComponent]
     public sealed class OwnMaterials : MonoBehaviour
     {
+        [RoundScoped]
         private static readonly List<Material> Scratch = new(4);
 
         private readonly List<OwnSlot> _slots = new(2);
@@ -117,6 +119,14 @@ namespace SS3D.Systems.Electricity
 
             _slots.Add(slot);
             return slot.Copy;
+        }
+
+        /// <summary>Scratch of the last query, so what it holds is no leak: dropped here, or it keeps a round's copies alive.</summary>
+        [SessionReset(StateScope.Round)]
+        private static int ForgetRound()
+        {
+            Scratch.Clear();
+            return 0;
         }
 
         private void OnDestroy()
