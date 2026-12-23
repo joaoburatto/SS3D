@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
+using SS3D.Attributes;
 
 namespace SS3D.Systems.Tile
 {
@@ -14,6 +15,7 @@ namespace SS3D.Systems.Tile
     internal static class TileMapLoadFinish
     {
         // The pass running over frames; a newer one (the editor closed again before it finished) stops it.
+        [RoundScoped]
         private static int HostVisibilityRun;
 
         /// <summary>
@@ -63,6 +65,14 @@ namespace SS3D.Systems.Tile
                 if (run != HostVisibilityRun || map == null)
                     return;
             }
+        }
+
+        /// <summary>Stops a pass still running over the last round's map.</summary>
+        [SessionReset(StateScope.Round)]
+        private static int StopRoundPass()
+        {
+            HostVisibilityRun++;
+            return 0;
         }
 
         // The map can change between frames, so walk a copy.

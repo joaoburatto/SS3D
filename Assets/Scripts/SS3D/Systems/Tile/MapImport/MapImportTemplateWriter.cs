@@ -29,7 +29,7 @@ namespace SS3D.Systems.Tile.MapImport
     /// </summary>
     public static class MapImportTemplateWriter
     {
-        private static bool[] CardinalLayers;
+        private static readonly Lazy<bool[]> CardinalLayers = new(FindCardinalLayers);
 
         /// <param name="resolve">SS3D asset by the name the plan uses (<see cref="Ss13ConversionTableSo.AssetName"/>); null when unknown.</param>
         /// <param name="offset">Added to every placement's world tile (<see cref="MapImportCentring.OffsetFor"/>).</param>
@@ -135,18 +135,15 @@ namespace SS3D.Systems.Tile.MapImport
         private static int FloorDiv(int world) => Mathf.FloorToInt(world / (float)TileChunk.ChunkSize);
 
         // Wall mounts hold one object per side; every other layer one per cell (TileHelper.CreateTileLocation).
-        private static bool IsCardinal(TileLayer layer)
-        {
-            if (CardinalLayers == null)
-            {
-                TileLayer[] layers = TileHelper.GetTileLayers();
-                bool[] cardinal = new bool[layers.Max(l => (int)l) + 1];
-                foreach (TileLayer each in layers)
-                    cardinal[(int)each] = TileHelper.CreateTileLocation(each, 0, 0) is CardinalTileLocation;
-                CardinalLayers = cardinal;
-            }
+        private static bool IsCardinal(TileLayer layer) => CardinalLayers.Value[(int)layer];
 
-            return CardinalLayers[(int)layer];
+        private static bool[] FindCardinalLayers()
+        {
+            TileLayer[] layers = TileHelper.GetTileLayers();
+            bool[] cardinal = new bool[layers.Max(l => (int)l) + 1];
+            foreach (TileLayer each in layers)
+                cardinal[(int)each] = TileHelper.CreateTileLocation(each, 0, 0) is CardinalTileLocation;
+            return cardinal;
         }
 
         private sealed class ChunkTiles

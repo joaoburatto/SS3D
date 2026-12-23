@@ -50,6 +50,7 @@ namespace SS3D.Rendering.URP
 
         // Prune again only once the registry has doubled since the last prune. Pruning on every change past
         // PruneAbove made each one a scan of every hidden renderer: 2 ms a hide, 90 s for BoxStation's plenums.
+        [RoundScoped]
         private static int NextPrune = PruneAbove;
 
         public static void Set(Renderer renderer, Reason reason, bool hidden)
@@ -98,6 +99,7 @@ namespace SS3D.Rendering.URP
         {
             int before = Hidden.Count;
             PruneDestroyed();
+            NextPrune = Math.Max(PruneAbove, Hidden.Count * 2);
             return before - Hidden.Count;
         }
 

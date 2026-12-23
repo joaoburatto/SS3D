@@ -4,6 +4,7 @@ using FishNet.Managing;
 using FishNet.Managing.Client;
 using FishNet.Managing.Server;
 using FishNet.Transporting;
+using SS3D.Attributes;
 using SS3D.Core;
 using SS3D.Systems.Area;
 using SS3D.Systems.Entities;
@@ -23,13 +24,11 @@ namespace SS3D.Systems.Tile.MapEditor
     /// cap (like <see cref="ObjectSettings.MapEditorObjectSettingsServer"/>).
     /// </summary>
     [AddComponentMenu("")]
-    public sealed class MapEditorTeleport : MonoBehaviour
+    public sealed class MapEditorTeleport : MonoBehaviour, ISessionScoped
     {
         public const string NotEditingMessage = "Open the map editor to teleport.";
         public const string NoBodyMessage = "You have no body to teleport.";
         public const string NoFloorMessage = "Nothing to stand on there.";
-
-        private static MapEditorTeleport Running;
 
         private ServerManager _serverManager;
         private ClientManager _clientManager;
@@ -37,16 +36,27 @@ namespace SS3D.Systems.Tile.MapEditor
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Ensure()
         {
-            if (Running != null || !UnityEngine.Application.isPlaying)
+            if (!UnityEngine.Application.isPlaying)
                 return;
 
             GameObject holder = new("Map Editor Teleport") { hideFlags = HideFlags.HideInHierarchy };
-            DontDestroyOnLoad(holder);
-            Running = holder.AddComponent<MapEditorTeleport>();
+            SessionScope.KeepAcrossScenes(holder, typeof(MapEditorTeleport));
+            holder.AddComponent<MapEditorTeleport>();
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => Running = null;
+        StateScope ISessionScoped.Scope => StateScope.Session;
+
+        ResetExpect ISessionScoped.Expect => ResetExpect.Empty;
+
+        /// <summary>Lets go of the session's managers; <see cref="Update"/> binds the next one's.</summary>
+        int ISessionScoped.ResetScopedState()
+        {
+            UnbindServer();
+            UnbindClient();
+            return 0;
+        }
+
+        private void Awake() => SessionScope.Register(this);
 
         /// <summary>Client: teleport to the tile in the middle of the editor's view (the button; the cursor is on it).</summary>
         public static void RequestAtViewCentre()
@@ -155,10 +165,9 @@ namespace SS3D.Systems.Tile.MapEditor
 
         private void OnDestroy()
         {
+            SessionScope.Unregister(this);
             UnbindServer();
             UnbindClient();
-            if (Running == this)
-                Running = null;
         }
 
         private void UnbindServer()

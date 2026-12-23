@@ -86,9 +86,11 @@ namespace SS3D.Rendering.URP
         }
 
         static Request? CurrentRequest;
+        [RoundScoped]
         static readonly List<ISelectionPickSource> Sources = new();
         // Each source's slot in Sources. A List.Contains here walked every source on every register, so a big map
         // load slowed with each object placed (1-1.5 ms per object by the middle of BoxStation).
+        [RoundScoped]
         static readonly Dictionary<ISelectionPickSource, int> SourceSlots = new(ReferenceComparer<ISelectionPickSource>.Instance);
         [NotTileKeyed("4 m world cells for the cursor ray, whatever map a source is on")]
         static readonly Dictionary<Vector2Int, List<ISelectionPickSource>> ByCell = new();

@@ -43,12 +43,18 @@ public class Draggable : NetworkActor, IInteractionTarget, IGameObjectProvider, 
     /// <summary>Server: it has been let go of, or a shove or a hit has finished sliding it.</summary>
     public event System.Action ServerCameToRest;
 
+    /// <summary>Every peer: someone took hold of it or let go. Wakes what only works during a drag (<see cref="SS3D.Systems.Furniture.LockerSpill"/>).</summary>
+    public event System.Action DragChanged;
+
     public GameObject GetGameObject() => gameObject;
 
     public Vector3 FootprintPosition => transform.position;
 
-    private void OnDraggerObjectChanged(NetworkObject previous, NetworkObject next, bool asServer) =>
+    private void OnDraggerObjectChanged(NetworkObject previous, NetworkObject next, bool asServer)
+    {
         DragRegistry.OnDraggerChanged(this, previous, next);
+        DragChanged?.Invoke();
+    }
 
     /// <summary>Listed so an airlock sees furniture left in its doorway (<see cref="SS3D.Systems.Furniture.AirlockDoorway"/>).</summary>
     public override void OnStartNetwork()

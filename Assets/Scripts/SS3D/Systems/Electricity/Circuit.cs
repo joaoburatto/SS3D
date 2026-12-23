@@ -254,13 +254,13 @@ namespace SS3D.Systems.Electricity
             return requestedKw - remaining;
         }
 
+        /// <summary>Which consumers on its cable are off may have changed: an APC took some over or let them go.</summary>
+        public void RecheckConsumers() => _unpoweredSettled = false;
+
         /// <summary>
         /// Turn on or off consumers, depending on whether they are powered.
         /// </summary>
         /// <param name="poweredConsumers">Consumers, that were powered</param>
-        /// <summary>Which consumers on its cable are off may have changed: an APC took some over or let them go.</summary>
-        public void RecheckConsumers() => _unpoweredSettled = false;
-
         /// <returns>Whether any consumer's status changed.</returns>
         private bool UpdateConsumerStatus(List<IPowerConsumer> poweredConsumers)
         {

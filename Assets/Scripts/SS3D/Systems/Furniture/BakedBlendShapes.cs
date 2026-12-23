@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SS3D.Attributes;
 using SS3D.Systems.StructuralDamage;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -16,6 +17,7 @@ namespace SS3D.Systems.Furniture
     /// </summary>
     public sealed class BakedBlendShapes
     {
+        [SessionScoped]
         private static readonly Dictionary<(Mesh Source, string Weights), Mesh> Baked = new();
 
         private readonly MeshFilter _filter;
@@ -33,10 +35,13 @@ namespace SS3D.Systems.Furniture
 
         public MeshRenderer Renderer { get; }
 
-        /// <summary>Whether <paramref name="skinned"/> only has blend shapes, of one frame each, on a mesh it can read.</summary>
+        /// <summary>
+        /// Whether <paramref name="skinned"/> only has blend shapes, of one frame each, on a mesh it can read. One switched off
+        /// stays as it is: only FishNet switches a door's renderers.
+        /// </summary>
         public static bool CanReplace(SkinnedMeshRenderer skinned)
         {
-            if (skinned == null || skinned.rootBone != null || skinned.bones.Length > 0)
+            if (skinned == null || !skinned.enabled || skinned.rootBone != null || skinned.bones.Length > 0)
             {
                 return false;
             }
@@ -112,7 +117,6 @@ namespace SS3D.Systems.Furniture
             }
 
             Material[] materials = skinned.sharedMaterials;
-            bool enabled = skinned.enabled;
             ShadowCastingMode shadows = skinned.shadowCastingMode;
             bool receiveShadows = skinned.receiveShadows;
             LightProbeUsage lightProbes = skinned.lightProbeUsage;
@@ -139,7 +143,6 @@ namespace SS3D.Systems.Furniture
             renderer.motionVectorGenerationMode = motionVectors;
             renderer.allowOcclusionWhenDynamic = dynamicOccludee;
             renderer.rendererPriority = priority;
-            renderer.enabled = enabled;
             return new BakedBlendShapes(filter, renderer, source, weights);
         }
 
@@ -231,11 +234,12 @@ namespace SS3D.Systems.Furniture
             return baked;
         }
 
-        // Play sessions without a domain reload start with no copies.
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics()
+        /// <summary>A cache, so what it holds is no leak. The copies aren't destroyed: a door still up shows them.</summary>
+        [SessionReset(StateScope.Session)]
+        private static int ForgetSession()
         {
             Baked.Clear();
+            return 0;
         }
     }
 }

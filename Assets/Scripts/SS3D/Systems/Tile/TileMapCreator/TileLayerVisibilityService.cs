@@ -1,4 +1,5 @@
 #pragma warning disable SS3D0013, SS3D0015 // Grandfathered 2026-12-20: the Growth check keeps this file's count from rising (contributor-scale debt E2)
+using SS3D.Attributes;
 using SS3D.Core;
 using SS3D.Systems.Inventory.Items;
 using SS3D.Systems.Tile.MapEditor;
@@ -22,6 +23,7 @@ namespace SS3D.Systems.Tile.TileMapCreator
 
         // How many renderers each group has dimmed. Showing a group with none dimmed has nothing to restore, so it
         // skips the walk over every placed object: two such walks made opening the editor on BoxStation take 2 s.
+        [RoundScoped]
         private static readonly Dictionary<TileLayerCategory, int> DimmedCount = new();
 
         private static Material DimMaterial;
@@ -220,6 +222,14 @@ namespace SS3D.Systems.Tile.TileMapCreator
 
             OriginalMaterials.Clear();
             DimmedCount.Clear();
+        }
+
+        /// <summary>The count and the materials it counts go together: a count of none skips restoring them.</summary>
+        [SessionReset(StateScope.Round)]
+        private static int ForgetRound()
+        {
+            RestoreAll();
+            return 0;
         }
 
         private static Material GetDimMaterial()
