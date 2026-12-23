@@ -78,6 +78,8 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             wantsMouseMove = true;
             if (_table == null)
                 _table = FindFirstTable();
+            if (_conversion == null && string.IsNullOrEmpty(_dmmPath))
+                _dmmPath = Ss13MapHistory.Last;
         }
 
         private void OnDisable()
@@ -99,7 +101,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             DrawToolbar();
             if (_census == null)
             {
-                DrawEmpty();
+                Ss13StartPage.Draw(PickDmm, OpenConversion, ReadPath);
             }
             else
             {
@@ -134,6 +136,12 @@ namespace SS3D.Systems.Tile.MapImport.Editor
                 OpenConversion(pickedMap);
             GUILayout.Space(6);
             _dmmPath = EditorGUILayout.TextField(_dmmPath, GUILayout.MinWidth(200), GUILayout.Height(20));
+            using (new EditorGUI.DisabledScope(Ss13MapHistory.Last.Length == 0))
+            {
+                if (Ss13ConverterTheme.IconButton("Clock", "Maps read before on this machine", Ss13ConverterTheme.Text))
+                    Ss13MapHistory.ShowMenu(GUILayoutUtility.GetLastRect(), _dmmPath, ReadAfterMenu);
+            }
+
             if (Ss13ConverterTheme.IconButton("FolderOpen", "Pick an SS13 .dmm", Ss13ConverterTheme.Text))
                 PickDmm();
 
@@ -173,37 +181,29 @@ namespace SS3D.Systems.Tile.MapImport.Editor
             }
         }
 
-        // Nothing read yet: open a map, or a saved one.
-        private void DrawEmpty()
-        {
-            GUILayout.Space(40);
-            EditorGUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            EditorGUILayout.BeginVertical(Ss13ConverterTheme.SectionBox, GUILayout.Width(460));
-            GUILayout.Label("SS13 MAP CONVERTER", Ss13ConverterTheme.Title);
-            GUILayout.Label("Reads an SS13 map and writes it as a station template the game loads. No Play Mode.",
-                Ss13ConverterTheme.Wrap);
-            GUILayout.Space(6);
-            if (Ss13ConverterTheme.MainButton("FolderOpen", "Open a .dmm"))
-                PickDmm();
-            GUILayout.Space(4);
-            Ss13MapConversionSo saved = Ss13MapConversions.DrawList();
-            EditorGUILayout.EndVertical();
-            GUILayout.FlexibleSpace();
-            EditorGUILayout.EndHorizontal();
-            if (saved != null)
-                OpenConversion(saved);
-        }
-
         private void PickDmm()
         {
-            string picked = EditorUtility.OpenFilePanel("SS13 map", Path.GetDirectoryName(_dmmPath) ?? string.Empty, "dmm");
-            if (string.IsNullOrEmpty(picked))
-                return;
-            _dmmPath = picked;
+            string picked = EditorUtility.OpenFilePanel("SS13 map", Ss13MapHistory.FolderFor(_dmmPath), "dmm");
+            if (!string.IsNullOrEmpty(picked))
+                ReadPath(picked);
+        }
+
+        // Ends the GUI event: the window is a new one.
+        private void ReadPath(string path)
+        {
+            _dmmPath = path;
             ReadMap();
             GUIUtility.ExitGUI();
         }
+
+        // The menu answers inside a GUI event; reading there would change the layout halfway through it.
+        private void ReadAfterMenu(string path) => EditorApplication.delayCall += () =>
+        {
+            if (this == null)
+                return;
+            _dmmPath = path;
+            ReadMap();
+        };
 
         private void DrawOutput()
         {
@@ -268,6 +268,7 @@ namespace SS3D.Systems.Tile.MapImport.Editor
                 _dmm = DmmParser.ParseFile(_dmmPath);
                 _census = Ss13TypeCensus.Count(_dmm, _z);
                 _readPath = _dmmPath;
+                Ss13MapHistory.Add(_dmmPath);
                 _selected = null;
                 InvalidateList();
                 Rematch();
@@ -346,7 +347,12 @@ namespace SS3D.Systems.Tile.MapImport.Editor
 
         private void StoreConversion()
         {
-            if (_conversion != null && _conversion.Set(_dmmPath, _table, _mapName, _z, _centre, _writePhases))
+            if (_conversion == null)
+                return;
+
+            // A cleared or half-typed field must not wipe the entry's path: the map would get a second entry on the next read.
+            string path = File.Exists(_dmmPath) ? _dmmPath : _conversion.DmmPath;
+            if (_conversion.Set(path, _table, _mapName, _z, _centre, _writePhases))
                 EditorUtility.SetDirty(_conversion);
         }
 
