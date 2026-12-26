@@ -647,6 +647,13 @@ def closed_end(post, side):
     return bm
 
 
+def end_caps(spec):
+    """{quarter name: frame bmesh} for a kit's end piece at a run's free end, for the export to cut again like door_caps."""
+    material = bpy.data.materials.get(FRAME_MATERIAL)
+    return {name: cut_quarter(merged(spec['cap']['frame'], [material], material), quadrant)
+            for name, quadrant in (('Q_CapE', (1, 1)), ('Q_CapN', (1, -1)))}
+
+
 def door_caps(spec):
     """{quarter name: frame bmesh} for the end piece a kit has of its own at a door. The export cuts these again from the
     whole piece, so an edit to it needs no new split."""
@@ -682,9 +689,13 @@ def panelling_depth(edge_e):
 
 def close_cap(bm, along):
     """Closes the two holes of a wall end that the inside wall's lip covers and the outside's flatter one leaves in view:
-    the back of the end's lip, and the ledge under it where the post stands proud. `along` is the axis the wall runs on."""
-    ledge = max(v.co.z for v in bm.verts if v.co[along] < 0.45)
+    the back of the end's lip, and the ledge under it where the post stands proud. `along` is the axis the wall runs on.
+    An end whose lip reaches back as far as its post is closed in the blend already and stays as it is."""
+    top = max(v.co.z for v in bm.verts)
+    ledge = max(v.co.z for v in bm.verts if v.co.z < top - 0.05)
     back = min(v.co[along] for v in bm.verts if v.co.z > ledge + 0.01)
+    if back < min(v.co[along] for v in bm.verts) + WELD:
+        return
     rim = {v for e in bm.edges if len(e.link_faces) == 1 for v in e.verts}
     uv = bm.loops.layers.uv.active
     behind = Vector((0.0, 0.0, 0.0))
@@ -1192,6 +1203,24 @@ def hand_edited(fresh):
     return kept
 
 
+def stash_modifiers():
+    """{piece name: a spare object holding its modifiers} for the kit pieces you gave some, such as Smooth by Angle."""
+    coll = bpy.data.collections.get(KIT_COLLECTION)
+    return {obj.name: obj.copy() for obj in (coll.objects if coll else ()) if obj.modifiers}
+
+
+def restore_modifiers(stash):
+    """Gives the pieces laid out again the modifiers stash_modifiers kept."""
+    for name, spare in stash.items():
+        obj = bpy.data.objects.get(name)
+        if obj is not None:
+            bpy.context.scene.collection.objects.link(spare)
+            with bpy.context.temp_override(active_object=spare, object=spare, selected_objects=[spare, obj],
+                                           selected_editable_objects=[spare, obj]):
+                bpy.ops.object.make_links_data(type='MODIFIERS')
+        bpy.data.objects.remove(spare)
+
+
 def clear_previous(keep):
     for name in (KIT_COLLECTION, PREVIEW_COLLECTION, PANES_COLLECTION, PANELS_COLLECTION, SHOWCASE_COLLECTION,
                  PREVIEW_PANELS_COLLECTION, LABELS_COLLECTION):
@@ -1616,6 +1645,7 @@ def main():
     kept |= hand_edited(glass_panels)
     fresh.update(glass_panels)
 
+    modifiers = stash_modifiers()
     clear_previous(kept | set(stood))
     meshes = install(fresh, kept)
     meshes.update(stood)
@@ -1625,6 +1655,7 @@ def main():
     pane_coll = new_collection(PANES_COLLECTION)
     panel_coll = new_collection(PANELS_COLLECTION)
     left_edge = layout_kits(kits, meshes, kit_coll, panel_coll)
+    restore_modifiers(modifiers)
     blocks = set(bpy.data.objects)
 
     show_coll = new_collection(SHOWCASE_COLLECTION)

@@ -7,8 +7,9 @@ to Assets/Art/Models/Structures/Walls/DualGridWalls.fbx, one mesh per piece name
 centre; a quarter lies in the tile's north-east quadrant. The axes are baked so Unity reads +X east, +Z north and +Y
 up, like SteelWalls.fbx.
 
-The shuttle window's end at a door is cut here from the whole 'Shuttle Window End' as last saved, so edit that piece,
-save and export; the blend's own cut copies follow at the next split. The shuttle wall's outer side is cut the same way
+The shuttle window's end at a door and the shuttle wall's end are cut here from the whole 'Shuttle Window End' and
+'Shuttle Wall End' as last saved, so edit those pieces, save and export; the blend's own cut copies follow at the next
+split. The shuttle wall's outer side is cut the same way
 from 'Shuttle Wall Outside I' (ShuttleWall_Q_*_Outside), corners included; the blend holds no cut copies of it.
 
 Unity side: DualGridWallPrefabRecipe (SS3D -> Construction -> Run Content Prefab Recipes) loads these by name into the
@@ -30,9 +31,10 @@ sys.path.insert(0, str(root / 'Tools'))
 import split_wall_quarters as split  # noqa: E402
 
 for kit_name, spec in split.KITS.items():
-    if 'door_cap' not in spec:
-        continue
-    for quarter, bm in split.door_caps(spec).items():
+    caps = dict(split.door_caps(spec)) if 'door_cap' in spec else {}
+    if 'outside' in spec:  # the shuttle wall, whose end piece is in the blend whole
+        caps.update(split.end_caps(spec))
+    for quarter, bm in caps.items():
         fresh = split.finish_mesh(bm, split.TEMP + quarter, [bpy.data.materials.get(split.FRAME_MATERIAL)])
         name = f'{PREFIX}{kit_name}_{quarter}'
         old = bpy.data.meshes[name]
@@ -41,11 +43,20 @@ for kit_name, spec in split.KITS.items():
         fresh.name = name
 
 kit = bpy.data.collections[KIT_COLLECTION]
-meshes = []
+parts = {}
 for obj in kit.objects:
     for part in [obj] + list(obj.children):
-        if part.type == 'MESH' and part.data.name.startswith(PREFIX) and part.data not in meshes:
-            meshes.append(part.data)
+        if part.type == 'MESH' and part.data.name.startswith(PREFIX):
+            parts.setdefault(part.data.name, part)
+depsgraph = bpy.context.evaluated_depsgraph_get()
+meshes = []
+for name, part in parts.items():
+    mesh = part.data
+    if part.modifiers:  # such as Smooth by Angle
+        mesh = bpy.data.meshes.new_from_object(part.evaluated_get(depsgraph), depsgraph=depsgraph)
+        part.data.name = split.TEMP + name
+        mesh.name = name
+    meshes.append(mesh)
 
 for kit_name, spec in split.KITS.items():
     if 'outside' not in spec:
