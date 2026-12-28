@@ -12,7 +12,7 @@ namespace SS3D.Systems.Tile.MapEditor.Commands
     /// <summary>
     /// Builds a saved <see cref="TileGroup"/> on the map, turned by quarter turns, over what is there
     /// (<see cref="CellLanding"/>, which joins a wall it lands on). Its empty cells clear their tiles too, unless
-    /// <see cref="MapEditorCommandDto.KeepUnderEmpty"/>. A shuttle brings its rooms. One undo takes it off and puts back what it replaced.
+    /// <see cref="MapEditorCommandDto.KeepUnderEmpty"/>. It brings its rooms (<see cref="TileGroup.rooms"/>). One undo takes it off and puts back what it replaced.
     /// </summary>
     public sealed class PlaceTileGroupCommand : IMapEditorCommand, IReportsChange, IMayBeRefused, IToastsResult
     {
@@ -39,6 +39,8 @@ namespace SS3D.Systems.Tile.MapEditor.Commands
         }
 
         public bool Changed { get; private set; }
+
+        private bool IsShuttle => _group.use == TileGroupUse.Shuttle;
 
         public string Refusal { get; private set; }
 
@@ -109,7 +111,7 @@ namespace SS3D.Systems.Tile.MapEditor.Commands
             _landing.Notify(ctx);
             if (_rooms != null)
                 _rooms.Redo();
-            else if (_group.use == TileGroupUse.Shuttle && ctx.Rooms != null)
+            else if (ctx.Rooms != null && (IsShuttle || _group.rooms.Length > 0))
                 _rooms = BringRooms(ctx.Rooms, turn);
 
             Changed = _landing.Changed || _rooms != null;
@@ -126,8 +128,9 @@ namespace SS3D.Systems.Tile.MapEditor.Commands
         }
 
         /// <summary>
-        /// The shuttle's rooms, on the cells they cover. Floor in none of them (a shuttle saved where no room was painted has
-        /// none at all) goes in one more, named after the shuttle, so everything aboard runs.
+        /// The group's rooms, on the cells they cover. A shuttle's floor in none of them (one saved where no room was painted
+        /// has none at all) goes in one more, named after the shuttle, so everything aboard runs; all of them float. Any other
+        /// group leaves such floor in the room it lands in, and a wall in none.
         /// </summary>
         private IRoomMembershipChange BringRooms(IMapEditorRooms rooms, GridTurn turn)
         {
@@ -141,11 +144,23 @@ namespace SS3D.Systems.Tile.MapEditor.Commands
                     continue;
 
                 bool walkable = cell.kind is not (TileGroupCellKind.Empty or TileGroupCellKind.Wall or TileGroupCellKind.Window);
-                cells[turn.Cell(cell.cell)] = cell.room > 0 && cell.room < rest ? cell.room : walkable ? rest : (ushort)0;
+                if (cell.room > 0 && cell.room < rest)
+                    cells[turn.Cell(cell.cell)] = cell.room;
+                else if (!walkable)
+                    cells[turn.Cell(cell.cell)] = 0;
+                else if (IsShuttle)
+                    cells[turn.Cell(cell.cell)] = rest;
             }
 
             if (cells.ContainsValue(rest))
                 brought.Add(new TileGroupRoom { name = _group.name });
+            for (int i = 0; IsShuttle && i < brought.Count; i++)
+            {
+                TileGroupRoom room = brought[i];
+                room.isShuttle = true;
+                brought[i] = room;
+            }
+
             return rooms.Bring(brought, cells);
         }
 

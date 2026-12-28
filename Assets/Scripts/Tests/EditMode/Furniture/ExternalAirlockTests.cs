@@ -69,6 +69,27 @@ namespace EditorTests
         }
 
         [Test]
+        public void ItsTop_IsBelowTheWallsEnds_WhichReachIntoItsTile()
+        {
+            const float wallTop = 2f;
+            GameObject door = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath));
+            Mesh shut = new();
+            try
+            {
+                SkinnedMeshRenderer skin = door.GetComponentInChildren<SkinnedMeshRenderer>();
+                skin.BakeMesh(shut, true);
+                float top = shut.vertices.Max(vertex => skin.transform.TransformPoint(vertex).y);
+                Assert.That(top, Is.LessThan(wallTop), "its ends show through the walls' ends");
+                Assert.That(top, Is.GreaterThan(wallTop - 0.05f), "it is as good as wall high");
+            }
+            finally
+            {
+                Object.DestroyImmediate(door);
+                Object.DestroyImmediate(shut);
+            }
+        }
+
+        [Test]
         public void Blocker_ShutsTheDoorwayClosedAndSinksOutOfItOpen()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);

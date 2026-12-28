@@ -118,8 +118,8 @@ namespace SS3D.Systems.Area
             _map = tileSubSystem.CurrentMap;
             _maps = tileSubSystem.Maps;
             _query = tileSubSystem.QueryService;
-            _floodFill = new AreaFloodFillService(_map, _query, _maps);
             _painting = new AreaPaintingService(_map, _query, _registry, _registeredApcs);
+            _floodFill = new AreaFloodFillService(_map, _query, _maps, _painting.PaintedHulls);
             _painting.Changed += HandleAuthoredAreasChanged;
 
             _maps.AddObserver(this);
@@ -711,7 +711,11 @@ namespace SS3D.Systems.Area
             // Integrity Cracked changes airtightness for atmos, not Area boundaries (wall still present).
         }
 
-        public void OnMapRemoved(int mapId) => QueueLiveBoundaryRecompute();
+        public void OnMapRemoved(int mapId)
+        {
+            _painting.PaintedHulls.Remove(mapId); // The next shuttle may get the same id.
+            QueueLiveBoundaryRecompute();
+        }
 
         private void HandleUpdate(ref EventContext context, in UpdateEvent updateEvent)
         {

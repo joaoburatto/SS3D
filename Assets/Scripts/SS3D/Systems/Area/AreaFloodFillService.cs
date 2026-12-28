@@ -7,7 +7,7 @@ namespace SS3D.Systems.Area
 {
     /// <summary>
     /// Floods rooms out from their APCs, each on its APC's own map: a room never crosses from the station to a shuttle. The
-    /// station's rooms can be painted instead, and are then left alone here; a shuttle's never are.
+    /// station's rooms can be painted instead, and are then left alone here, also aboard a shuttle lifted off it with them.
     /// </summary>
     public sealed class AreaFloodFillService
     {
@@ -22,13 +22,16 @@ namespace SS3D.Systems.Area
         private readonly TileMap _map;
         private readonly ITileQueryService _query;
         private readonly TileMapRegistry _maps;
+        private readonly ICollection<int> _paintedHulls;
 
         /// <param name="maps">Every map in play; none for the station alone.</param>
-        public AreaFloodFillService(TileMap station, ITileQueryService query, TileMapRegistry maps = null)
+        /// <param name="paintedHulls">The ids of the shuttles whose rooms are painted (<see cref="AreaPaintingService.PaintedHulls"/>).</param>
+        public AreaFloodFillService(TileMap station, ITileQueryService query, TileMapRegistry maps = null, ICollection<int> paintedHulls = null)
         {
             _map = station;
             _query = query;
             _maps = maps;
+            _paintedHulls = paintedHulls ?? Array.Empty<int>();
         }
 
         /// <summary>
@@ -43,7 +46,7 @@ namespace SS3D.Systems.Area
 
             var claimedTiles = new HashSet<TileCoord>();
             foreach (IAreaApcOrigin apc in apcs
-                .Where(apc => !stationPainted || apc.OriginTile.MapId != _map.MapId)
+                .Where(apc => (!stationPainted || apc.OriginTile.MapId != _map.MapId) && !_paintedHulls.Contains(apc.OriginTile.MapId))
                 .OrderBy(apc => apc.OriginTile.MapId)
                 .ThenBy(apc => apc.OriginTile.Grid.x)
                 .ThenBy(apc => apc.OriginTile.Grid.y)
@@ -165,7 +168,7 @@ namespace SS3D.Systems.Area
         private IEnumerable<TileMap> FloodedMaps(bool stationPainted)
         {
             IEnumerable<TileMap> maps = _maps != null ? _maps.All : (IEnumerable<TileMap>)new[] { _map };
-            return maps.Where(map => map != null && (!stationPainted || map != _map));
+            return maps.Where(map => map != null && (!stationPainted || map != _map) && !_paintedHulls.Contains(map.MapId));
         }
 
         private HashSet<TileCoord> ClaimedByOthers(AreaId areaId, int mapId)

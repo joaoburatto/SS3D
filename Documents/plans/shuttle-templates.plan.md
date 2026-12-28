@@ -54,7 +54,7 @@ are tile maps of their own: the [shuttle grids plan](shuttle-grids.plan.md).
 
 ## 1. The art
 
-Everything is in SS3D-Art under `Assets/Models/`, on the shared palette materials. `Tools/export_shuttle_parts.py` exports the
+Everything is in SS3D-Art under `Assets/Models/`, on the shared palette materials. `Tools/export_shuttle_bottom.py` exports the shell under the floor (`ShuttlePlenum`) from `DualGridWalls.blend`. `Tools/export_shuttle_parts.py` exports the
 floors, seats, engines and airlock.
 
 | Piece | Source | Work |
@@ -122,6 +122,7 @@ The Select tool goes back to selecting and moving. It keeps the "Clear under emp
   without exactly one docking door.
 - **Its outline:** open space around the hull is dropped on save, so a shuttle isn't a rectangle that erases the station beside it.
 - **Its rooms:** groups leave out which room a tile is in. A shuttle needs its own named rooms, or it has no lighting, power or name.
+  Room templates keep theirs too (owner, 2026-12-26).
 - **Its power:** a room can be set to need no power, as on /tg/'s shuttles ([shuttles.md](../design/shuttles.md) §7), so
   everything in it works without an APC. It is a switch in the Room tool's settings, off by default, saved with the map and the
   template. A shuttle template keeps each room as it is set on the map, so a ship that makes its own power still needs

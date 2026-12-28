@@ -28,6 +28,31 @@ namespace SS3D.Tests.EditMode
         }
 
         [Test]
+        public void Sway_StartsOnTheCourse_StaysCloseToIt_AndMovesSlowly()
+        {
+            GridFrame course = new(new Vector3(40f, 0f, -12f), 90f);
+            GridSway sway = new(0.08f, 0.6f, 8f);
+            AssertNear(course.Position, sway.At(course, 0f).Position);
+            AssertNear(course.Position, default(GridSway).At(course, 30f).Position);
+            const float tick = 1f / 30f;
+            float furthest = 0f;
+            GridFrame before = course;
+            for (int i = 1; i < 3000; i++)
+            {
+                GridFrame now = sway.At(course, i * tick);
+                Vector3 off = now.Position - course.Position;
+                Assert.LessOrEqual(Mathf.Max(Mathf.Abs(off.x), Mathf.Abs(off.z)), 0.0801f);
+                Assert.AreEqual(0f, off.y);
+                Assert.LessOrEqual(Mathf.Abs(Mathf.DeltaAngle(course.Yaw, now.Yaw)), 0.601f);
+                Assert.Less(Vector3.Distance(before.Position, now.Position) / tick, 0.15f);
+                furthest = Mathf.Max(furthest, off.magnitude);
+                before = now;
+            }
+
+            Assert.Greater(furthest, 0.07f);
+        }
+
+        [Test]
         public void Shift_KeepsWhatIsAboard_AtItsPlaceOnTheDeck()
         {
             GridFrame from = new(new Vector3(5f, 0f, 5f), 350f);

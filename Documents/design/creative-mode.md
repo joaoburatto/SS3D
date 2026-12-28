@@ -137,9 +137,11 @@ These are the same findings the map check reports (§8), as warnings with Locate
 - **Rectangle-fill** — for floors, walls and repeated objects. Drag a rectangle; every tile inside gets the selected entry, exactly as if placed one by one.
 - **Path draw** — for cables and pipes. Drag from a start tile to an end tile; the tool lays a straight or right-angled run between them. Nobody hand-clicks two hundred cable tiles.
 - **Room** — drag a rectangle to get a whole room: walls on its border, floor inside, and subfloor under both.
+- **Shuttle walls and floors** (owner, 2026-12-26) — need no plenum: they bring a base of their own, made for shuttles.
 - **Move a region** — with the Select tool, drag a box round part of the station and move it as one piece. It can be turned by quarter turns either way while it is dragged.
-- **Templates** (owner, 2026-12-23; own tool, 2026-12-24) — save part of the map under a name and place it again anywhere, turned by quarter turns either way. They belong to no map: one saved on one station can be built on another. The Templates tool lists them as cards with a picture, under Rooms and Shuttles.
-- **Shuttle templates** (owner, 2026-12-24) — a whole shuttle: its hull without the space around it, the door it docks by, and its own rooms with everything set on them: name, department, access, light, ambience and whether they need power (`area.md` §5).
+- **Templates** (owner, 2026-12-23; own tool, 2026-12-24) — save part of the map under a name and place it again anywhere, turned by quarter turns either way. They belong to no map: one saved on one station can be built on another. A template keeps its rooms with everything set on them: name, department, access, light, ambience and whether they need power (owner, 2026-12-26; `area.md` §5). The Templates tool lists them as cards with a picture, under Rooms and Shuttles.
+- **Shuttle rooms** (owner, 2026-12-26) — a room can be marked as a shuttle. It and its hull then float, with a slight wobble, whenever nobody has the editor open. Rooms of a shuttle template are marked already.
+- **Shuttle templates** (owner, 2026-12-24) — a whole shuttle: its hull without the space around it, and the door it docks by. Floor aboard that is in no room gets one named after the shuttle.
 - **Official templates** (owner, 2026-12-24) — ship with the game and can be placed but not changed. A server's own sit beside them.
 - **Shared walls** (owner, 2026-12-23) — when a moved or placed room's wall lands on a wall that is already there, the two become one. What the other room had on its side stays.
 - **Empty tiles** (owner, 2026-12-23) — the author chooses whether the empty tiles of a moved or placed selection clear what they land on or leave it.

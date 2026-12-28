@@ -7,10 +7,8 @@ to Assets/Art/Models/Structures/Walls/DualGridWalls.fbx, one mesh per piece name
 centre; a quarter lies in the tile's north-east quadrant. The axes are baked so Unity reads +X east, +Z north and +Y
 up, like SteelWalls.fbx.
 
-The shuttle window's end at a door and the shuttle wall's end are cut here from the whole 'Shuttle Window End' and
-'Shuttle Wall End' as last saved, so edit those pieces, save and export; the blend's own cut copies follow at the next
-split. The shuttle wall's outer side is cut the same way
-from 'Shuttle Wall Outside I' (ShuttleWall_Q_*_Outside), corners included; the blend holds no cut copies of it.
+The shuttle's wall and window are cut here again from their whole pieces (split_wall_quarters.hull_kit), so edit those, save and
+export; the blend's own cut copies follow at the next split. A cut copy you edited by hand is exported as it is.
 
 Unity side: DualGridWallPrefabRecipe (SS3D -> Construction -> Run Content Prefab Recipes) loads these by name into the
 DualGridWallKit assets (SS3D.Systems.Tile.Connections.DualGrid).
@@ -30,13 +28,25 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(root / 'Tools'))
 import split_wall_quarters as split  # noqa: E402
 
-for kit_name, spec in split.KITS.items():
-    caps = dict(split.door_caps(spec)) if 'door_cap' in spec else {}
-    if 'outside' in spec:  # the shuttle wall, whose end piece is in the blend whole
-        caps.update(split.end_caps(spec))
-    for quarter, bm in caps.items():
-        fresh = split.finish_mesh(bm, split.TEMP + quarter, [bpy.data.materials.get(split.FRAME_MATERIAL)])
+for kit_name in sorted(split.HULL_KITS):
+    spec = split.KITS[kit_name]
+    missing = sorted(name for name in split.source_names(spec) if name not in bpy.data.objects)
+    if missing:
+        raise RuntimeError(f"The blend has no {', '.join(missing)}: reload the latest one from SS3D-Art")
+    quarters, frame_materials, pane_materials = split.hull_kit(kit_name)
+    cuts = {}
+    for quarter, (frame, pane) in quarters.items():
         name = f'{PREFIX}{kit_name}_{quarter}'
+        cuts[name] = split.finish_mesh(frame, split.TEMP + quarter, frame_materials)
+        if pane is not None:
+            cuts[name + '_Pane'] = split.finish_mesh(pane, split.TEMP + quarter + '_Pane', pane_materials)
+    kept = split.hand_edited(cuts)
+    if kept:
+        print('Kept your hand-edited quarters:', ', '.join(sorted(kept)))
+    for name, fresh in cuts.items():
+        if name in kept:
+            bpy.data.meshes.remove(fresh)
+            continue
         old = bpy.data.meshes[name]
         old.user_remap(fresh)
         bpy.data.meshes.remove(old)
@@ -57,14 +67,6 @@ for name, part in parts.items():
         part.data.name = split.TEMP + name
         mesh.name = name
     meshes.append(mesh)
-
-for kit_name, spec in split.KITS.items():
-    if 'outside' not in spec:
-        continue
-    if spec['outside']['edge'] not in bpy.data.objects:
-        raise RuntimeError(f"The blend has no '{spec['outside']['edge']}': reload the latest one from SS3D-Art")
-    for quarter, bm in split.outside_quarters(spec).items():
-        meshes.append(split.finish_mesh(bm, f'{PREFIX}{kit_name}_{quarter}', [bpy.data.materials.get(split.FRAME_MATERIAL)]))
 
 scene = bpy.data.scenes.new('DualGridExport')
 for mesh in meshes:

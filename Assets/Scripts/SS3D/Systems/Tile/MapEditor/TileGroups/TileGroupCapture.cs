@@ -64,7 +64,7 @@ namespace SS3D.Systems.Tile.MapEditor.TileGroups
                 });
             }
 
-            RoomsOf rooms = new(use == TileGroupUse.Shuttle ? ctx.Rooms : null);
+            RoomsOf rooms = new(ctx.Rooms);
             List<TileGroupCell> saved = new();
             foreach (KeyValuePair<Vector2Int, TileGroupCellKind> cell in outline.Kinds)
             {

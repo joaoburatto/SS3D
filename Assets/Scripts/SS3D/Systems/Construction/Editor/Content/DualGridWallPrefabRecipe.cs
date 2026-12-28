@@ -65,10 +65,10 @@ namespace SS3D.Systems.Construction.Editor
 
             // The shuttle hull (owner, 2026-12-24): a wall, and a window that is a hull-coloured frame and its glass in
             // one piece, standing over the grille like the glass panel. Both are reinforced like their sources, since
-            // neither comes apart yet. The window draws the glass panel's floor under its frame, for the same reason. It
-            // breaks whole: no empty frame, so no WindowFrameRules pair.
+            // neither comes apart yet. Both stand on the glass panel's floor on the room's side, for the same reason
+            // (Q_Floor, DualGridWallKit.RoomFloor; owner, 2026-12-26). The window breaks whole: no empty frame, so no WindowFrameRules pair.
             new("DualGridShuttleWall", "ShuttleWall_", "SteelWallReinforced", false, false),
-            new(GlassPanelRules.ShuttleWindow, "ShuttleWindow_", "SteelWindowReinforced", true, false, true, "GlassPanel_Floor"),
+            new(GlassPanelRules.ShuttleWindow, "ShuttleWindow_", "SteelWindowReinforced", true, false, true),
             new(GlassPanelRules.ShuttleSet, "ShuttleWindow_", "SteelWindowReinforced", true, false, true, "Grille_Tile_{0}"),
 
             // The empty frames a dual-grid window leaves when its glass breaks (owner, 2026-12-05; WindowFrameRules):
@@ -179,28 +179,18 @@ namespace SS3D.Systems.Construction.Editor
                 DualGridQuarter quarter = (DualGridQuarter)i;
                 Mesh frame = null;
                 Mesh pane = null;
-                Mesh outside = null;
                 if (kind.MeshPrefix != null)
                 {
                     string name = kind.MeshPrefix + "Q_" + MeshName(quarter);
                     meshes.TryGetValue(name, out frame);
                     meshes.TryGetValue(name + "_Pane", out pane);
-                    meshes.TryGetValue(name + "_Outside", out outside);
                 }
 
                 kit.EditorSet(quarter, frame, kind.HasPane ? pane : null);
-                kit.EditorSetOutside(quarter, outside);
             }
 
-            Mesh doorCapEast = null;
-            Mesh doorCapNorth = null;
-            if (kind.MeshPrefix != null)
-            {
-                meshes.TryGetValue(kind.MeshPrefix + "Q_DoorCapE", out doorCapEast);
-                meshes.TryGetValue(kind.MeshPrefix + "Q_DoorCapN", out doorCapNorth);
-            }
-
-            kit.EditorSetDoorCaps(doorCapEast, doorCapNorth);
+            meshes.TryGetValue(kind.MeshPrefix + "Q_Floor", out Mesh roomFloor);
+            kit.EditorSetRoomFloor(roomFloor);
 
             // Whole-tile frames, where the kind has them: the grille's Tile_I, Tile_L, Tile_T and Tile_X, or the glass
             // panel's floor for all four.
@@ -241,21 +231,8 @@ namespace SS3D.Systems.Construction.Editor
             Mesh lonePane = kind.HasPane ? StoreSubMesh(kit, "Lone Pane", DualGridWallMeshes.Build(kit, lone, true)) : null;
             kit.EditorSetLone(loneFrame, lonePane);
             kit.EditorSetFaceDepth(kind.Grille ? 0f : MeasureFaceDepth(loneFrame, lonePane));
-            kit.EditorSetOutsideFaceDepth(MeasureOutside(kit, lone));
             EditorUtility.SetDirty(kit);
             return kit;
-        }
-
-        /// <summary>The face depth of a lone wall with every corner facing outside; 0 for a kit with no outside pieces.</summary>
-        private static float MeasureOutside(DualGridWallKit kit, uint lone)
-        {
-            if (!kit.HasOutside)
-                return 0f;
-
-            Mesh outside = DualGridWallMeshes.Build(kit, lone, false, 0b1111);
-            float depth = MeasureFaceDepth(outside);
-            Object.DestroyImmediate(outside);
-            return depth;
         }
 
         /// <summary>Height a wall mount's face is measured at: where lights sit on a classic-height wall.</summary>

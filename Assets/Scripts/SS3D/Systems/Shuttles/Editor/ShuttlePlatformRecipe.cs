@@ -9,11 +9,13 @@ namespace SS3D.Systems.Shuttles.Editor
 {
     /// <summary>
     /// Builds the prototype's moving grid (Documents/plans/shuttle-grids.plan.md, Phase 1): a flat deck with walls on three
-    /// sides, open at the front (+Z), the way it flies. Only mppm:shuttle-grid spawns it. Safe to rerun.
+    /// sides, open at the front (+Z), the way it flies. Only tests spawn it, so it doesn't sway. Also the empty root every
+    /// other shuttle is built under. Safe to rerun.
     /// </summary>
     public static class ShuttlePlatformRecipe
     {
         public const string PrefabPath = "Assets/Content/WorldObjects/World/Shuttles/ShuttlePlatform.prefab";
+        public const string ShuttlePath = "Assets/Content/WorldObjects/World/Shuttles/Shuttle.prefab";
 
         /// <summary>The deck's side, wall height and slab thickness (metres).</summary>
         private const float Side = 14f;
@@ -39,11 +41,7 @@ namespace SS3D.Systems.Shuttles.Editor
                 AddBox(root, "WallLeft", new Vector3(-edge, middle, 0f), new Vector3(Thickness, WallHeight, Side));
                 AddBox(root, "WallRight", new Vector3(edge, middle, 0f), new Vector3(Thickness, WallHeight, Side));
                 AddBox(root, "WallBack", new Vector3(0f, middle, -edge), new Vector3(Side, WallHeight, Thickness));
-                GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
-                if (!NetworkPrefabRegistration.Register(prefab.GetComponent<NetworkObject>()))
-                {
-                    Debug.LogError($"[ShuttlePlatformRecipe] No {NetworkPrefabRegistration.DefaultPrefabObjectsPath}");
-                }
+                Save(root, PrefabPath);
             }
             finally
             {
@@ -52,6 +50,39 @@ namespace SS3D.Systems.Shuttles.Editor
 
             AssetDatabase.SaveAssets();
             Debug.Log($"[ShuttlePlatformRecipe] Built {PrefabPath}");
+        }
+
+        [MenuItem("SS3D/Shuttles/Build Empty Shuttle")]
+        public static void BuildShuttle()
+        {
+            GameObject root = new(Path.GetFileNameWithoutExtension(ShuttlePath));
+            try
+            {
+                root.AddComponent<NetworkObject>();
+                SerializedObject grid = new(root.AddComponent<ShuttleGrid>());
+                SerializedProperty sway = grid.FindProperty("_sway");
+                sway.FindPropertyRelative("_metres").floatValue = 0.08f;
+                sway.FindPropertyRelative("_degrees").floatValue = 0.6f;
+                sway.FindPropertyRelative("_seconds").floatValue = 8f;
+                grid.ApplyModifiedPropertiesWithoutUndo();
+                root.AddComponent<GridCargo>();
+                Save(root, ShuttlePath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void Save(GameObject root, string path)
+        {
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            if (!NetworkPrefabRegistration.Register(prefab.GetComponent<NetworkObject>()))
+            {
+                Debug.LogError($"[ShuttlePlatformRecipe] No {NetworkPrefabRegistration.DefaultPrefabObjectsPath}");
+            }
+
+            AssetDatabase.SaveAssetIfDirty(AssetDatabase.LoadMainAssetAtPath(NetworkPrefabRegistration.DefaultPrefabObjectsPath));
         }
 
         private static void AddBox(GameObject root, string name, Vector3 at, Vector3 size)

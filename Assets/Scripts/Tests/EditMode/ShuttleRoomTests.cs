@@ -71,6 +71,7 @@ namespace SS3D.Tests.EditMode
             Place(Shuttle(new TileGroupRoom { name = "Cockpit" }));
             AreaRecord made = RoomAboard();
             Assert.IsTrue(made.NeedsNoPower, "a file that doesn't say needs none");
+            Assert.IsTrue(made.IsShuttle, "a shuttle template's rooms float");
             made.ParentTag = "Command";
             made.AmbienceProfileId = "station";
             made.LightProfileId = "cold";
@@ -78,6 +79,7 @@ namespace SS3D.Tests.EditMode
             made.NeedsNoPower = needsNoPower;
 
             Assert.IsTrue(_service.Context.Rooms.TryDescribe(made.Id.Value, out TileGroupRoom saved));
+            Assert.IsTrue(saved.isShuttle);
             saved = JsonUtility.FromJson<TileGroupRoom>(JsonUtility.ToJson(saved));
             Assert.IsTrue(_service.Undo());
             Place(Shuttle(saved));
@@ -124,10 +126,11 @@ namespace SS3D.Tests.EditMode
         {
             Place(Shuttle(new TileGroupRoom { name = "Cockpit" }));
             AreaRecord room = RoomAboard();
-            Assert.IsTrue(_service.Execute(new EditAreaPropertiesCommand(_areas, room, "Bridge", "Command", "", "", 0, true)));
+            Assert.IsTrue(_service.Execute(new EditAreaPropertiesCommand(_areas, room, "Bridge", "Command", "", "", 0, true, false)));
 
             Assert.IsTrue(_service.Undo());
             Assert.AreEqual("Cockpit", room.DisplayName);
+            Assert.IsTrue(room.IsShuttle);
             Assert.IsTrue(_service.Undo());
             Assert.AreEqual(0, _service.Context.Rooms.RoomAt(Aboard));
 
@@ -137,6 +140,7 @@ namespace SS3D.Tests.EditMode
             Assert.AreSame(room, RoomAboard());
             Assert.AreEqual("Bridge", RoomAboard().DisplayName);
             Assert.AreEqual("Command", RoomAboard().ParentTag);
+            Assert.IsFalse(RoomAboard().IsShuttle);
         }
 
         [TestCase(true)]
@@ -164,7 +168,7 @@ namespace SS3D.Tests.EditMode
             shuttle.tiles = new[] { Saved("Plenum"), Saved("Wall") };
             Place(shuttle);
             AreaRecord room = RoomAboard();
-            Assert.IsTrue(_service.Execute(new EditAreaPropertiesCommand(_areas, room, "Bridge", "", "", "", 0, true)));
+            Assert.IsTrue(_service.Execute(new EditAreaPropertiesCommand(_areas, room, "Bridge", "", "", "", 0, true, false)));
             Assert.IsTrue(_service.Undo());
             Assert.IsTrue(_service.Undo());
 

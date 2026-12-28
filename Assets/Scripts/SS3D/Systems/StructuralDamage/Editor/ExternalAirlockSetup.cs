@@ -52,6 +52,10 @@ namespace SS3D.Systems.StructuralDamage.Editor
         private const string ItemsDatabase = "Assets/Content/Data/Databases/Items.asset";
         private const string ItemsDatabaseGuid = "c2644d7b34e956743a0bc485e7ca5e37";
 
+        // The model is 2.03 m tall and fills its whole tile, and the walls' ends reach 9 cm into that tile at 2 m. At its own
+        // height its top showed through them (2026-12-26); a little lower, they cover its ends.
+        private const float ModelHeight = 0.98f;
+
         // The solid door rides the Top bone, the visible top edge of the door the whole way down, so it leaves
         // the doorway as the door sinks. Sized to the closed door in the prefab's space.
         private const string BlockerBone = "emergency airlock armature/bottom segment2/bottom segment/top segment";
@@ -155,6 +159,7 @@ namespace SS3D.Systems.StructuralDamage.Editor
                 blocker.transform.SetParent(model.transform.Find(BlockerBone), true);
                 BoxCollider box = blocker.AddComponent<BoxCollider>();
                 box.size = Vector3.Scale(BlockerSize, InverseScale(blocker.transform.lossyScale));
+                model.transform.localScale = new Vector3(1f, ModelHeight, 1f);
 
                 Animator animator = root.GetComponent<Animator>();
                 animator.runtimeAnimatorController = controller;

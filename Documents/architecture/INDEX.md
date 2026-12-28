@@ -135,7 +135,7 @@ Infrastructure and gameplay maps, including the ones with no design doc (interac
 | [screen-effects](systems/screen-effects.md) | partial | URP Volume overlays driven by health/atmos |
 | [selection](systems/selection.md) | shipped | Shader-ID mesh picking, pick-grid index |
 | [evacuation](systems/evacuation.md) | shipped | The called shuttle: countdowns, automatic call, its flight and hatch, who escaped, the communications console |
-| [shuttles](systems/shuttles.md) | partial | Moving grids: one networked root per shuttle, its own tile map, what rides on it, docking; no helm or collisions yet |
+| [shuttles](systems/shuttles.md) | partial | Moving grids: one networked root per shuttle, its own tile map, what rides on it, docking, map rooms that float; no helm or collisions yet |
 | [smoking](systems/smoking.md) | partial | Cigars and cigarettes that shrink as they burn, held or between the lips, what is in them and reaches the blood, the Zippo, the packs, and smoke that bodies, walls and wind move |
 | [stamina](systems/stamina.md) | partial | Regen, encumbrance, sprint, exertion |
 | [structural-destruction](systems/structural-destruction.md) | partial | Turf/table/opt-in furniture integrity, wall/table/airlock damage visuals, steel wall/table breakup and wreckage, structural force, blast floor/plenum damage, C4/X4 and syndicate minibomb ([explosive items](systems/structural-destruction-explosives.md), [floors](systems/structural-destruction-floors.md)) |

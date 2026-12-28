@@ -151,7 +151,31 @@ namespace SS3D.Tests.EditMode
         }
 
         [Test]
-        public void ARoomTemplate_BringsNoRooms()
+        public void ARoomTemplate_BringsItsRooms_AndLeavesOtherFloorInTheMapsRoom()
+        {
+            Build("####", "#..D", "####");
+            _rooms.At[new Vector2Int(1, 1)] = 7;
+            _rooms.Named[7] = new TileGroupRoom { name = "Bar", department = "Service", lighting = "warm", needsPower = true };
+            TileGroup room = TileGroupCapture.Capture(_service.Context, _box, "Template", out _);
+            room = JsonUtility.FromJson<TileGroup>(JsonUtility.ToJson(room));
+
+            Vector3 at = new(30f, 0f, 30f);
+            Assert.IsTrue(_service.Execute(new PlaceTileGroupCommand("Template", room, at, 0, keepUnderEmpty: true)));
+
+            TileGroupRoom brought = _rooms.Brought.Single();
+            Assert.AreEqual(_rooms.Named[7], brought, "with everything set on it, and no extra room for the rest");
+            GridTurn turn = TileGroup.TurnAt(room.size, new Vector2Int(30, 30), 0);
+            Vector2Int corner = _box.Aggregate(Vector2Int.Min);
+            Assert.AreEqual(1, _rooms.Cells[turn.Cell(new Vector2Int(1, 1) - corner)]);
+            Assert.AreEqual(0, _rooms.Cells[turn.Cell(new Vector2Int(1, 0) - corner)], "a wall is in no room");
+            Assert.IsFalse(_rooms.Cells.ContainsKey(turn.Cell(new Vector2Int(2, 1) - corner)), "floor saved in no room keeps the map's");
+
+            Assert.IsTrue(_service.Undo());
+            Assert.AreEqual(1, _rooms.Undone);
+        }
+
+        [Test]
+        public void ARoomTemplate_SavedWhereNoRoomWas_BringsNone()
         {
             Build("###", "#.D", "###");
             TileGroup room = TileGroupCapture.Capture(_service.Context, _box, "Room", out _);

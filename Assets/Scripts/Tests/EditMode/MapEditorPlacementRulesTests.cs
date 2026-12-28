@@ -58,7 +58,7 @@ namespace SS3D.Tests.EditMode
             Assert.IsTrue(plan.CanPlace, string.Join(", ", plan.Failures));
             Assert.AreEqual(1, plan.Subfloor.Count);
             Assert.AreEqual(Cell, plan.Subfloor[0].Position);
-            Assert.IsFalse(plan.Subfloor[0].ReplacesGrating);
+            Assert.IsFalse(plan.Subfloor[0].ReplacesExisting);
         }
 
         [Test]
@@ -84,7 +84,7 @@ namespace SS3D.Tests.EditMode
 
             Assert.IsTrue(plan.CanPlace, string.Join(", ", plan.Failures));
             Assert.AreEqual(1, plan.Subfloor.Count);
-            Assert.IsTrue(plan.Subfloor[0].ReplacesGrating);
+            Assert.IsTrue(plan.Subfloor[0].ReplacesExisting);
         }
 
         [Test]
@@ -208,6 +208,60 @@ namespace SS3D.Tests.EditMode
             Assert.IsTrue(service.Undo());
             Assert.IsNull(OccupantName(context, TileLayer.Turf));
             Assert.IsNull(OccupantName(context, TileLayer.Plenum), "the subfloor laid for the floor goes with it");
+        }
+
+        [TestCase(ShuttleHullRules.Wall, TileObjectGenericType.Wall)]
+        [TestCase("TileShuttleGrey", TileObjectGenericType.Floor)]
+        [TestCase("ShuttleAirlock", TileObjectGenericType.Door)]
+        public void AShuttlePart_BringsItsOwnBase_WithAutoSubfloorOff(string name, TileObjectGenericType type)
+        {
+            TileMapTestUtilities.MapContext context = CreateContext();
+            Tile(TileLayer.Plenum, ShuttleHullRules.Base, TileObjectGenericType.Plenum);
+            TileObjectSo part = Tile(TileLayer.Turf, name, type);
+            MapEditorCommandService service = CreateService(context);
+
+            var commands = new List<IMapEditorCommand>();
+            Assert.IsTrue(MapEditorCommandFactory.TryCreatePlaceCommands(PlaceDto(part, autoSubfloor: false), service.Context, commands));
+            Assert.IsTrue(service.ExecuteCompound(commands));
+
+            Assert.AreEqual(name, OccupantName(context, TileLayer.Turf));
+            Assert.AreEqual(ShuttleHullRules.Base, OccupantName(context, TileLayer.Plenum));
+            Assert.IsTrue(context.Query.TryGetOccupancy(TileCoord.At(Cell, context.Map.MapId), out TileOccupancy occupancy));
+            Assert.IsTrue(occupancy.HasPlenum, "air, rooms and wires take the base for a plenum");
+        }
+
+        [Test]
+        public void AShuttleFloorOverAPlenum_SwapsItForTheBase_AndUndoPutsItBack()
+        {
+            TileMapTestUtilities.MapContext context = CreateContext();
+            Place(context, Tile(TileLayer.Plenum, MapEditorPlacementRules.SubfloorAssetName, TileObjectGenericType.Plenum), Cell);
+            Tile(TileLayer.Plenum, ShuttleHullRules.Base, TileObjectGenericType.Plenum);
+            TileObjectSo cable = Tile(TileLayer.Wire, "BaseCable", TileObjectGenericType.Cable);
+            Place(context, cable, Cell);
+            TileObjectSo floor = Tile(TileLayer.Turf, "TileShuttleGrey", TileObjectGenericType.Floor);
+            MapEditorCommandService service = CreateService(context);
+
+            var commands = new List<IMapEditorCommand>();
+            Assert.IsTrue(MapEditorCommandFactory.TryCreatePlaceCommands(PlaceDto(floor, autoSubfloor: true), service.Context, commands));
+            Assert.IsTrue(service.ExecuteCompound(commands));
+            Assert.AreEqual(ShuttleHullRules.Base, OccupantName(context, TileLayer.Plenum));
+            Assert.AreEqual("BaseCable", OccupantName(context, TileLayer.Wire), "what runs under the floor stays");
+
+            Assert.IsTrue(service.Undo());
+            Assert.AreEqual(MapEditorPlacementRules.SubfloorAssetName, OccupantName(context, TileLayer.Plenum));
+        }
+
+        [Test]
+        public void AShuttleSeat_LeavesAStationsPlenumAlone()
+        {
+            TileMapTestUtilities.MapContext context = CreateContext();
+            Place(context, Tile(TileLayer.Plenum, MapEditorPlacementRules.SubfloorAssetName, TileObjectGenericType.Plenum), Cell);
+            TileObjectSo seat = Tile(TileLayer.FurnitureBase, "ShuttleSeat", TileObjectGenericType.None);
+
+            PlacementPlan plan = MapEditorPlacementRules.Plan(context.Map, seat, Cell, Direction.North, false, autoSubfloor: true);
+
+            Assert.IsTrue(plan.CanPlace, string.Join(", ", plan.Failures));
+            Assert.AreEqual(0, plan.Subfloor.Count);
         }
 
         [Test]

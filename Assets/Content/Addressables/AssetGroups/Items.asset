@@ -3685,6 +3685,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e6ef5594fd6cd63409648229191d4216
+    m_Address: Assets/Content/WorldObjects/Structures/Floors/ShuttlePlenum.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e77c9738d6db709438b9cfdef5ee507d
     m_Address: StampDenied
     m_ReadOnly: 0

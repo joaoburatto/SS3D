@@ -21,7 +21,7 @@ and for glass also the two far sides and whether a neighbour is steel:
     Q_Fill     both sides and the diagonal are walls: a flat top at the cap height
     Q_CapE     Wall End alone: added on top of a quarter whose east side is a run's free end or an airlock, which
                then adds no cap of its own (Q_CapN turned); the wall keeps its shape (an L beside a double door)
-    Q_DoorCapE at an airlock, in place of Q_CapE (the shuttle window; Q_DoorCapN turned)
+    Q_Floor    under the others on the room's side of the hull (the shuttle's wall and window)
 
 A run's free end is capped alike in both kits (steel: its straight piece; glass: the padded end, or its posts when
 steel or nothing lies behind it, as on a lone glass wall). Walls meeting each other are never capped: glass
@@ -52,31 +52,15 @@ the I's, and quarters can't share one. It uses their double version in 'NewGrill
 0.327 m glass, one per face, on the owner's base). Each piece is kept whole, and the game picks one per tile from its
 side neighbours. It has no floor: alone, it stands on the plating.
 
-The shuttle kits (owner, 2026-12-24) are cut from whole one-grid pieces, 'Shuttle Wall *' and 'Shuttle Window *'. The
-walls are reinforced steel's shape in the hull's colours, without bolts. The window's frame and glass share one mesh,
-told apart by material, and the ordinary grille stands inside it as its own piece. It has no plinth or lip, so other
-walls cap themselves against it like against the glass panel, and its own cap is a flat face closing the post's open end
-(closed_end). A corner that meets a wall keeps the plain chamfered inside corner.
-
-A kit whose source pieces are no longer in the file is not cut: its meshes in the file stand as they are. Every kit
-but the shuttle's is like that since its sources were lost (2026-12-15), so edit those DG_ meshes directly.
-
-Wall panels (the 'Wall Panels' and 'Wall Panels_Window' collections) are an attachment, not part of the wall: per
-kit and panel style (Steel, Wood), each quarter gets a panel shell cut into the half that faces its north side and the
-half that faces its east side (DG_<Kit>_Panel<Style>_<Quarter>_N / _E), so the game can panel each side of a wall on
-its own; a panel never reaches past its tile's edge (the classic pieces are slightly wider, so the overhang is
-pressed back onto the edge). The source panels are the classic pieces, Y-up with the classic north toward -Y: the object's rotation and a
-half turn put them in the walls' frame, where an I panel covers the west face, L1 wraps the outside of a corner whose
-arms go north and east, and L2 fills the inside corner between them. Straight faces come from I (glass posts and run
-ends from the window I with its post at that end), outside corners from L1 (glass: the pillar's O), inside corners
-from L2, each split along the diagonal; glass's padded end wears the steel face. Wood has straight faces only. Panels are gathered in 'Dual Grid Panels'.
-
-Modifiers are applied, and loose edges, zero-area faces and custom normals are dropped. Glass panes are cut
-into their own meshes (DG_..._Pane) and objects, gathered in the 'Dual Grid Panes' collection, so they can be
-toggled apart from the frames. Your source pieces are only read.
-Running it again replaces what it made, except quarter meshes you edited by hand (faces, sharp edges,
-smoothing or UVs): those are kept and listed in the console, until the cut gives the same mesh. Delete one (Blender
-File view of the Outliner) to have it cut again.
+The shuttle kits (owner, 2026-12-24) are each cut from three whole one-grid pieces and look the same on both sides of the hull
+(owner, 2026-12-26: "it looks like we are adding too much for something simple"). '... Outside I' is the straight, '... Outside L'
+both kinds of corner (the outside one south-west, the inside one north-east), and the End closes a run flat, in its own outline,
+whatever is there. Edit those: every direction is cut from them. The wall takes its end as a cap; the window's is half a tile
+long with its own glass, so it takes none, and an inside corner that ends at a wall or a door borrows its flat face. The window's
+frame and glass share one mesh, told apart by material, and the ordinary grille stands inside it as its own piece. The window's End
+reaches 5 cm past the tile's edge, its outline pushed out over what stands there (owner, 2026-12-26). Q_Floor is a dark floor that
+hides the plating at the wall's foot; the showcase and the game draw it only on the room's side (DualGridOutside). Hull and
+station walls never join (ShuttleHullRules).
 """
 import hashlib
 import math
@@ -162,30 +146,22 @@ KITS = {
     },
     # The corner's arms go north and east; Wall End closes a north side, so it is turned to close the east one.
     'ShuttleWall': {
-        'outer': {'frame': ['Shuttle Wall L'], 'quadrant': (-1, -1)},
-        'edge': {'frame': ['Shuttle Wall I']},
-        'inner': {'frame': ['Shuttle Wall X'], 'quadrant': (1, 1)},
+        'outer': {'frame': ['Shuttle Wall Outside L'], 'quadrant': (-1, -1)},
+        'edge': {'frame': ['Shuttle Wall Outside I']},
+        'inner': {'frame': ['Shuttle Wall Outside L'], 'quadrant': (1, 1)},
         'cap': {'frame': [('Shuttle Wall End', -90.0)]},
-        'fill': 'Shuttle Wall I',
-        # The side facing out of the shuttle is straight from floor to top, with only the ribs standing out (owner,
-        # 2026-12-24). One straight piece: the export bends its 45 degree corners from it. It ends in the
-        # same 'Shuttle Wall End' as the inside, moved out to its face (owner, 2026-12-24).
-        'outside': {'edge': 'Shuttle Wall Outside I'},
+        'fill': 'Shuttle Wall Outside I',
     },
     'ShuttleWindow': {
         'clear': True,
         'one_mesh': 'Palette05_Glass',
         'pane_material': 'Palette05_Glass',
-        'outer': {'frame': ['Shuttle Window L'], 'quadrant': (-1, -1)},
-        'edge': {'frame': ['Shuttle Window I']},
-        # The west half of a tile, its post at the tile's west edge.
-        'post': {'frame': [('Shuttle Window Post', 180.0)]},
-        'inner': {'frame': ['Shuttle Window L'], 'quadrant': (1, 1)},
-        'closed_end': True,
-        # At a door it takes an end piece of its own (owner, 2026-12-24), closed all round: the glass and the open top
-        # show its back. It closes a north side, like the wall ends.
-        'door_cap': {'frame': [('Shuttle Window End', -90.0)]},
-        'fill': 'Shuttle Window I',
+        'outer': {'frame': ['Shuttle Window Outside L'], 'quadrant': (-1, -1)},
+        'edge': {'frame': ['Shuttle Window Outside I']},
+        # The east half of a tile, closed 5 cm past its east edge.
+        'post': {'frame': ['Shuttle Window Outside End']},
+        'inner': {'frame': ['Shuttle Window Outside L'], 'quadrant': (1, 1)},
+        'fill': 'Shuttle Window Outside I',
         'grille': 'Grille',
     },
 }
@@ -199,24 +175,22 @@ BLOCKS = {
                                              for piece in ('I', 'Post', 'L')]),
     'GlassPanel': ('GLASS PANEL', [['Glass Panel ' + piece, f'Glass Panel {piece} Grille', f'Glass Panel {piece} Floor']
                                    for piece in ('I', 'L', 'T', 'X')]),
-    'ShuttleWall': ('SHUTTLE WALL', [['Shuttle Wall ' + piece] for piece in ('I', 'L', 'T', 'X', 'End', 'Outside I')]),
-    'ShuttleWindow': ('SHUTTLE WINDOW', [
-        ['Shuttle Window I', 'Shuttle Window I Grille'],
-        ['Shuttle Window Post', 'Shuttle Window Post Half', 'Shuttle Window Post Grille'],
-        ['Shuttle Window L', 'Shuttle Window L Grille'],
-        ['Shuttle Window T', 'Shuttle Window T Grille'],
-        ['Shuttle Window X', 'Shuttle Window X Grille'],
-        ['Shuttle Window End', 'Shuttle Window End Window']]),
+    # The shells under the hull (Tools/export_shuttle_bottom.py) stand under their walls.
+    'ShuttleWall': ('SHUTTLE WALL', [['Shuttle Wall Outside I', 'Shuttle Wall I.001'], ['Shuttle Wall Outside L', 'Shuttle Wall L.001'],
+                                     ['Shuttle Wall End']]),
+    'ShuttleWindow': ('SHUTTLE WINDOW', [[f'Shuttle Window Outside {piece}', f'Shuttle Window Outside {piece} Grille']
+                                         for piece in ('I', 'L', 'End')]),
 }
 # See-through kits: every other wall caps itself where it meets one, like at an airlock (DualGridWallKit.CapsAgainst).
 # Thicker than every other wall (owner, 2026-12-24), so it caps itself against them as well.
 THICK_KITS = {'ShuttleWall'}
+# The hull and the station's walls stay apart (ShuttleHullRules.KeepsApart; owner, 2026-12-24).
+HULL_KITS = {'ShuttleWall', 'ShuttleWindow'}
 CLEAR_KITS = {name for name, spec in KITS.items() if 'glass_of' in spec or spec.get('clear')}
 # The game draws a see-through kit this much lower (DualGridWallMeshes.ClearHeight), so a steel cap reaching into its
 # tile doesn't flicker against its top.
 CLEAR_HEIGHT = 0.9975
-# A glass panel's cap and a shuttle window's closed end stand this far past the tile's edge, clear of the grille, which
-# runs to the edge.
+# A glass panel's cap stands this far past the tile's edge, clear of the grille, which runs to the edge.
 GLASS_END_CLEARANCE = 0.005
 
 # The whole-tile pieces' arms as the game expects them before turning (DualGridTilePiece): the straight piece runs
@@ -242,6 +216,7 @@ SHOWCASE_COLLECTION = 'Dual Grid Showcase'  # labels and airlock stand-ins
 PREVIEW_PANELS_COLLECTION = 'Dual Grid Showcase Panels'
 SHOW = 'DGshow_'  # showcase-only datablocks
 DOOR = 'Door'
+DOOR_MESH = 'Shuttle Airlock'  # ShuttleAirlock.fbx in one mesh, kept in the file to see how the hull meets it
 PREFIX = 'DG_'
 TEMP = 'DGtmp_'
 WELD = 1e-4  # metres
@@ -269,7 +244,7 @@ VIGNETTE_GAP = 2.5
 SIDES = 'NESW'
 SIDE_OFFSETS = {'N': (0, 1), 'E': (1, 0), 'S': (0, -1), 'W': (-1, 0)}
 ORDER = ['Q_Outer', 'Q_EndN', 'Q_EndE', 'Q_EdgeN', 'Q_EdgeE', 'Q_PostN', 'Q_PostE', 'Q_StopN', 'Q_StopE',
-         'Q_Inner', 'Q_Inner_PostE', 'Q_Inner_PostN', 'Q_Inner_PostNE', 'Q_Fill', 'Q_CapN', 'Q_CapE', 'Q_DoorCapN', 'Q_DoorCapE']
+         'Q_Inner', 'Q_Inner_PostE', 'Q_Inner_PostN', 'Q_Inner_PostNE', 'Q_Fill', 'Q_CapN', 'Q_CapE', 'Q_Floor']
 
 # Degrees about +Z (counter-clockwise from above) that move a quadrant onto the north-east one.
 TO_NORTH_EAST = {(1, 1): 0.0, (1, -1): 90.0, (-1, -1): 180.0, (-1, 1): -90.0}
@@ -378,6 +353,8 @@ GLASS_PANEL_ROW = [
 ]
 
 SHUTTLE_ROW = [
+    # The owner's own shuttle (its template SHUTTLE_SMALL, the side with the engine closed): look at it from inside, too.
+    ('Small shuttle', ['SSVSVSS', 'S.....S', 'S.....V', 'S.....S', 'SSVDVSS'], []),
     ('Hull with windows', ['SSVVVSS', 'S.....S', 'V.....V', 'V.....V', 'SSSDSSS'], []),
     ('Window ends', ['VVVV'], []),
     ('Lone: north, east', ['S._.V.^'], []),
@@ -579,13 +556,18 @@ def mitre(edge_e, edge_n):
     return edge_e
 
 
+def from_middle(mesh, face):
+    """How far a face lies from the tile's middle: its nearest corner, then its centre."""
+    return min(mesh.vertices[i].co.xy.length for i in face.vertices), face.center.xy.length
+
+
 def fill_quarter(source, materials):
     """A flat top quad over the whole quadrant, at the cap height, coloured like the source's top."""
     data = source.data
     top = max(v.co.z for v in data.vertices)
     uv_layer = data.uv_layers.active
     tops = [p for p in data.polygons if p.normal.z > 0.99 and abs(p.center.z - top) < 1e-3]
-    face = min(tops, key=lambda p: p.center.xy.length)
+    face = min(tops, key=lambda p: from_middle(data, p))
     uv = uv_layer.data[face.loop_indices[0]].uv.copy() if uv_layer else None
     material = source.material_slots[face.material_index].material
 
@@ -607,7 +589,7 @@ def sill_quarter(source, materials):
     """The window frame's sill over the whole quadrant: the frame's upward face nearest the tile's middle."""
     data = source.data
     ups = [p for p in data.polygons if p.normal.z > 0.99 and source.material_slots[p.material_index].name == FRAME_MATERIAL]
-    face = min(ups, key=lambda p: p.center.xy.length)
+    face = min(ups, key=lambda p: from_middle(data, p))
     height = face.center.z
     bm = bmesh.new()
     quad = bm.faces.new([bm.verts.new((x, y, height)) for x, y in ((0.0, 0.0), (0.5, 0.0), (0.5, 0.5), (0.0, 0.5))])
@@ -620,126 +602,55 @@ def sill_quarter(source, materials):
     return bm
 
 
-def closed_end(post, side):
-    """A flat face over the open end of a post quarter (its frame bmesh) at the tile's 'E' or 'N' edge, as wide and as
-    tall as the frame, in the colour of the post's face. It stands GLASS_END_CLEARANCE out, since the grille's beams end
-    exactly at the tile's edge, with a rim back to the frame."""
-    across = 1 if side == 'E' else 0
-    width = max(v.co[across] for v in post.verts)
-    top = max(v.co.z for v in post.verts)
-    source = post.loops.layers.uv.active
-    face = max((f for f in post.faces if f.normal[across] > 0.99 and max(v.co[across] for v in f.verts) > width - WELD),
-               key=lambda f: f.calc_area())
-    colour = face.loops[0][source].uv.copy()
-    out = 0.5 + GLASS_END_CLEARANCE
-    # (along the run, across it, height), turned outwards for the east side.
-    rings = [[(out, 0.0, 0.0), (out, width, 0.0), (out, width, top), (out, 0.0, top)],
-             [(out, width, 0.0), (0.5, width, 0.0), (0.5, width, top), (out, width, top)],
-             [(out, 0.0, top), (out, width, top), (0.5, width, top), (0.5, 0.0, top)]]
-    bm = bmesh.new()
-    layer = bm.loops.layers.uv.new(source.name)
-    for ring in rings:
-        points = ring if side == 'E' else [(across_run, along, z) for along, across_run, z in reversed(ring)]
-        quad = bm.faces.new([bm.verts.new(point) for point in points])
-        quad.smooth = False
-        for loop in quad.loops:
-            loop[layer].uv = colour
-    return bm
-
-
-def end_caps(spec):
-    """{quarter name: frame bmesh} for a kit's end piece at a run's free end, for the export to cut again like door_caps."""
-    material = bpy.data.materials.get(FRAME_MATERIAL)
-    return {name: cut_quarter(merged(spec['cap']['frame'], [material], material), quadrant)
-            for name, quadrant in (('Q_CapE', (1, 1)), ('Q_CapN', (1, -1)))}
-
-
-def door_caps(spec):
-    """{quarter name: frame bmesh} for the end piece a kit has of its own at a door. The export cuts these again from the
-    whole piece, so an edit to it needs no new split."""
-    material = bpy.data.materials.get(FRAME_MATERIAL)
-    return {name: cut_quarter(merged(spec['door_cap']['frame'], [material], material), quadrant)
-            for name, quadrant in (('Q_DoorCapE', (1, 1)), ('Q_DoorCapN', (1, -1)))}
-
-
-def corner_45(edge_e, outer):
-    """An east edge quarter bent into a corner with one 45 degree face (owner, 2026-12-24), ribs included: across the whole
-    quarter for an outside corner, and between the two arms' faces for an inside one."""
-    if not outer:
-        bmesh.ops.bisect_plane(edge_e, geom=everything(edge_e), plane_co=(0.25, 0.0, 0.0), plane_no=(1.0, 0.0, 0.0))
-    for vert in edge_e.verts:
-        t, depth, z = vert.co.x * 2.0, vert.co.y, vert.co.z
-        if outer:
-            vert.co = (t * depth, (1.0 - t) * depth, z)
-        elif depth < WELD:  # the wall's middle runs down one arm and up the other
-            vert.co = (max(t - 0.5, 0.0), max(0.5 - t, 0.0), z)
-        else:
-            vert.co = Vector((depth, 0.5, z)).lerp(Vector((0.5, depth, z)), t)
-    bmesh.ops.remove_doubles(edge_e, verts=edge_e.verts[:], dist=WELD)
-    tidy(edge_e)
-    edge_e.normal_update()
-    return edge_e
-
-
-def panelling_depth(edge_e):
-    """How far an east edge quarter's panelling stands from the wall's middle, measured around half height."""
-    top = max(v.co.z for v in edge_e.verts)
-    return max(v.co.y for v in edge_e.verts if 0.35 * top < v.co.z < 0.65 * top)
-
-
-def close_cap(bm, along):
-    """Closes the two holes of a wall end that the inside wall's lip covers and the outside's flatter one leaves in view:
-    the back of the end's lip, and the ledge under it where the post stands proud. `along` is the axis the wall runs on.
-    An end whose lip reaches back as far as its post is closed in the blend already and stays as it is."""
-    top = max(v.co.z for v in bm.verts)
-    ledge = max(v.co.z for v in bm.verts if v.co.z < top - 0.05)
-    back = min(v.co[along] for v in bm.verts if v.co.z > ledge + 0.01)
-    if back < min(v.co[along] for v in bm.verts) + WELD:
-        return
-    rim = {v for e in bm.edges if len(e.link_faces) == 1 for v in e.verts}
-    uv = bm.loops.layers.uv.active
-    behind = Vector((0.0, 0.0, 0.0))
-    behind[along] = -1.0
-    holes = [([v for v in rim if abs(v.co.z - ledge) < WELD and v.co[along] < back + WELD], Vector((0.0, 0.0, 1.0))),
-             ([v for v in rim if abs(v.co[along] - back) < WELD and v.co.z > ledge - WELD], behind)]
-    for verts, normal in holes:
-        middle = sum((v.co for v in verts), Vector()) / len(verts)
-        across = normal.orthogonal().normalized()
-        up = normal.cross(across)
-        around = sorted(verts, key=lambda v: math.atan2((v.co - middle).dot(up), (v.co - middle).dot(across)))
-        beside = verts[0].link_loops[0]
-        face = bm.faces.new([bm.verts.new(v.co) for v in around])
-        face.material_index = beside.face.material_index
-        for loop in face.loops:
-            loop[uv].uv = beside[uv].uv
+def close_run(frame, end, axis):
+    """Ends an inside corner's arm like the run's own end piece: what that one has past the tile's edge put on it, and the back of
+    the frame across the arm closed, which shows through the corner's glass."""
+    edge = max(vert.co[axis] for vert in end.verts)
+    past = end.copy()
+    bmesh.ops.delete(past, geom=[f for f in past.faces if any(v.co[axis] < 0.5 - WELD for v in f.verts)], context='FACES')
+    append(frame, past)
+    across = 1 - axis
+    cut = [e for e in end.edges if len(e.link_faces) == 1 and all(abs(v.co[across]) < WELD for v in e.verts)]
+    back = sorted({(round(v.co.z, 4), round(v.co[axis], 4)) for e in cut for v in e.verts if WELD < v.co[axis] < 0.5 - WELD})
+    uv = end.loops.layers.uv.active
+    colour = next(loop[uv].uv.copy() for e in cut for loop in e.link_loops if abs(loop.face.normal[axis]) > 0.99
+                  and loop.vert.co[axis] < 0.5 - WELD)
+    for (z1, a1), (z2, a2) in zip(back, back[1:]):
+        points = [(a1, z1), (edge, z1), (edge, z2), (a2, z2)]
+        face = frame.faces.new([frame.verts.new((a, 0.0, z) if axis == 0 else (0.0, a, z)) for a, z in points])
         face.normal_update()
+        if face.normal[across] < 0.0:
+            face.normal_flip()
+        for loop in face.loops:
+            loop[frame.loops.layers.uv.active].uv = colour
+    bmesh.ops.remove_doubles(frame, verts=frame.verts[:], dist=WELD)
+    frame.normal_update()
 
 
-def outside_quarters(spec):
-    """{quarter name: frame bmesh} for the side of a kit that faces out of a shuttle, all from one straight piece: the
-    corners are bent from it (corner_45). Cut by the export only, like door_caps."""
-    material = bpy.data.materials.get(FRAME_MATERIAL)
+def hull_floor():
+    """The dark floor under a hull quarter on the room's side: it hides the plating between the wall's face and the tile's edge."""
+    floor = bmesh.new()
+    corners = ((0.0, 0.0), (0.5, 0.0), (0.5, 0.5), (0.0, 0.5))
+    face = floor.faces.new([floor.verts.new((x, y, GRILLE_FLOOR)) for x, y in corners])
+    uv = floor.loops.layers.uv.new('UVMap')
+    for loop in face.loops:
+        loop[uv].uv = FLOOR_UV
+    return floor
 
-    def edge(quadrant):
-        return cut_quarter(merged([spec['outside']['edge']], [material], material), quadrant)
 
-    quarters = {'Q_EdgeE': edge((1, 1)), 'Q_EdgeN': edge((1, -1)), 'Q_Inner': corner_45(edge((1, 1)), False),
-                'Q_Outer': corner_45(edge((1, 1)), True)}
-    # How much further out the wall's panelling stands than inside, clear of the lip above it and the foot below.
-    usual = cut_quarter(merged(spec['edge']['frame'], [material], material), (1, 1))
-    inside, outside = panelling_depth(usual), panelling_depth(quarters['Q_EdgeE'])
-    usual.free()
-    for name, quadrant, axis in (('Q_CapE', (1, 1), 1), ('Q_CapN', (1, -1), 0)):
-        quarters[name] = cut_quarter(merged(spec['cap']['frame'], [material], material), quadrant)
-        reach = max(v.co[axis] for v in quarters[name].verts)
-        for vert in quarters[name].verts:
-            depth = vert.co[axis]
-            if depth > inside:  # the lip and foot keep their reach, so they don't stand further into the next tile
-                vert.co[axis] = outside + (depth - inside) * (reach - outside) / (reach - inside)
-            elif depth > WELD:  # the middle stays, so the two halves meet
-                vert.co[axis] += outside - inside
-        close_cap(quarters[name], 1 - axis)
-    return {name + '_Outside': frame for name, frame in quarters.items()}
+def hull_kit(kit_name):
+    """What build_kit gives for the shuttle's wall or window, with the window's inside corners that end at a wall or a door
+    (Q_Inner_Post*) and the floor."""
+    quarters, frame_materials, pane_materials = build_kit(KITS[kit_name])
+    if 'Q_PostE' in quarters:
+        inner, pane = quarters['Q_Inner']
+        for ends in ('E', 'N', 'NE'):
+            frame = inner.copy()
+            for side in ends:
+                close_run(frame, quarters['Q_Post' + side][0], 'EN'.index(side))
+            quarters['Q_Inner_Post' + ends] = (frame, pane.copy())
+    quarters['Q_Floor'] = (hull_floor(), None)
+    return quarters, frame_materials, pane_materials
 
 
 def source_names(spec):
@@ -833,12 +744,6 @@ def build_kit(spec, only=None):
             quarters['Q_Inner_PostE'] = mitred(quarter(post, (1, 1)), quarter(edge, (1, -1)))
             quarters['Q_Inner_PostN'] = mitred(quarter(edge, (1, 1)), quarter(post, (1, -1)))
             quarters['Q_Inner_PostNE'] = mitred(quarter(post, (1, 1)), quarter(post, (1, -1)))
-    if spec.get('closed_end'):
-        for side in 'EN':
-            quarters['Q_Cap' + side] = (closed_end(quarters['Q_Post' + side][0], side), None)
-    if 'door_cap' in spec:
-        for name, frame in door_caps(spec).items():
-            quarters[name] = (frame, None)
     if 'fill' in spec:
         fill = bpy.data.objects[spec['fill']]
         if glass:
@@ -1364,12 +1269,44 @@ def shape_of(available, tile, arounds, lone, east_west):
         elif cap_free_ends and picked in ('Q_EndE', 'Q_EndN'):
             axis = picked[-1]
             quarter = ('Q_Post' if 'Q_PostE' in available else 'Q_Edge') + axis
+        if not caps and picked in ('Q_EndE', 'Q_EndN') and 'Q_Post' + picked[-1] in available:
+            quarter = 'Q_Post' + picked[-1]  # its post closes the run by itself (the shuttle window)
         while quarter not in available and quarter in FALLBACK:
             quarter = FALLBACK[quarter]
         cap_e = caps and (e_side in doors or (cap_free_ends and picked == 'Q_EndE'))
         cap_n = caps and (n_side in doors or (cap_free_ends and picked == 'Q_EndN'))
         shape.append((quarter, cap_e, cap_n))
     return shape
+
+
+def joins(tile, neighbour):
+    """Whether two walls side by side join: a hull wall and a station wall don't. An airlock joins both."""
+    return neighbour is not None and (neighbour == DOOR or (tile in HULL_KITS) == (neighbour in HULL_KITS))
+
+
+def outside_cells(walls):
+    """The open cells around and between the walls that no closed ring of walls and airlocks shuts in."""
+    xs, ys = [x for x, _ in walls], [y for _, y in walls]
+    found, todo = set(), [(min(xs) - 1, min(ys) - 1)]
+    while todo:
+        x, y = todo.pop()
+        if (x, y) in found or (x, y) in walls or not (min(xs) - 1 <= x <= max(xs) + 1 and min(ys) - 1 <= y <= max(ys) + 1):
+            continue
+        found.add((x, y))
+        todo += [(x + dx, y + dy) for dx, dy in SIDE_OFFSETS.values()]
+    return found
+
+
+def faces_outside(picked, outside):
+    """Whether a corner's quarter faces out of the shuttle, where it stands on no floor (DualGridOutside.Corners). `outside` says which of the cells
+    north, east and diagonal of it are outside."""
+    if picked in ('Q_EdgeE', 'Q_PostE', 'Q_EndE'):
+        return outside['n']
+    if picked in ('Q_EdgeN', 'Q_PostN', 'Q_EndN'):
+        return outside['e']
+    if picked == 'Q_Outer':
+        return outside['n'] and outside['e']
+    return picked.startswith('Q_Inner') and outside['d']
 
 
 def turn_clockwise(offset, times):
@@ -1423,8 +1360,11 @@ def panel_styles(x, y, corner, walls, sides):
     return (None if has_n else sides.get((x, y), {}).get(n)), (None if has_e else sides.get((x, y), {}).get(e))
 
 
-def door_stand_in():
-    """A plain box where an airlock stands (the showcase has no airlock model), in a colour of its own."""
+def door_stand_in(hull):
+    """What stands where an airlock does: the shuttle's own in its hull, when the file has its mesh (DOOR_MESH), else a plain box in
+    a colour of its own."""
+    if hull and DOOR_MESH in bpy.data.meshes:
+        return bpy.data.meshes[DOOR_MESH]
     mesh = bpy.data.meshes.get(SHOW + 'Airlock')
     if mesh is None:
         bm = bmesh.new()
@@ -1455,37 +1395,42 @@ def build_preview(label_text, rows, kits, meshes, origin, colls, rules=()):
     walls = {(x, -r): LEGEND[ch] for r, line in enumerate(rows) for x, ch in enumerate(line) if ch in LEGEND}
     facing_east = {(x, -r) for r, line in enumerate(rows) for x, ch in enumerate(line) if ch in FACING_EAST}
     sides = panelling(walls, list(rules))
+    open_space = outside_cells(walls)
     counts = {}
     for (x, y), tile in sorted(walls.items()):
         location = origin + Vector((x, y, 0.0))
         if tile == DOOR:
             along_x = (x - 1, y) in walls or (x + 1, y) in walls
-            door = bpy.data.objects.new(f'{label_text} Airlock ({x},{y})', door_stand_in())
+            hull = any(walls.get((x + dx, y + dy)) in HULL_KITS for dx, dy in SIDE_OFFSETS.values())
+            door = bpy.data.objects.new(f'{label_text} Airlock ({x},{y})', door_stand_in(hull))
             door.location = location
             door.rotation_euler = (0.0, 0.0, 0.0 if along_x else math.radians(90.0))
             show_coll.objects.link(door)
             continue
-        arounds = []
+        arounds, outsides = [], []
         for corner in range(4):  # north-east, south-east, south-west, north-west
             nx, ny = turn_clockwise((0, 1), corner)
             ex, ey = turn_clockwise((1, 0), corner)
             around = {'n': (x + nx, y + ny), 'e': (x + ex, y + ey), 'd': (x + nx + ex, y + ny + ey),
                       'w': (x - ex, y - ey), 's': (x - nx, y - ny)}
-            arounds.append({k: walls.get(p) for k, p in around.items()})
-        lone = not any((x + dx, y + dy) in walls for dx, dy in SIDE_OFFSETS.values())
+            arounds.append({k: walls.get(p) if joins(tile, walls.get(p)) else None for k, p in around.items()})
+            outsides.append({k: p in open_space or (p in walls and not joins(tile, walls[p])) for k, p in around.items()})
+        lone = not any(joins(tile, walls.get((x + dx, y + dy))) for dx, dy in SIDE_OFFSETS.values())
         shape = shape_of(kits[tile], tile, arounds, lone, (x, y) in facing_east)
         for corner, (name, cap_e, cap_n) in enumerate(shape):
+            picked = lone_meaning((x, y) in facing_east, corner) if lone else meaning(tile, arounds[corner])
             counts[f'{tile} {name}'] = counts.get(f'{tile} {name}', 0) + 1
             mesh = f'{PREFIX}{tile}_{name}'
             turn = -math.radians(90.0 * corner)
+            if 'Q_Floor' in kits[tile] and not faces_outside(picked, outsides[corner]):
+                place(meshes, f'{PREFIX}{tile}_Q_Floor', None, f'{label_text} {tile} Q_Floor ({x},{y}) c{corner}', location, turn,
+                      coll, pane_coll)
             obj = place(meshes, mesh, mesh + '_Pane', f'{label_text} {tile} {name} ({x},{y}) c{corner}',
                         location, turn, coll, pane_coll)
-            height = CLEAR_HEIGHT if tile in CLEAR_KITS else 1.0
+            height = CLEAR_HEIGHT if tile in CLEAR_KITS and tile not in HULL_KITS else 1.0
             obj.scale.z = height
-            for capped, cap, neighbour in ((cap_e, 'Q_CapE', 'e'), (cap_n, 'Q_CapN', 'n')):
+            for capped, cap in ((cap_e, 'Q_CapE'), (cap_n, 'Q_CapN')):
                 if capped:
-                    if arounds[corner][neighbour] == DOOR and cap.replace('Cap', 'DoorCap') in kits[tile]:
-                        cap = cap.replace('Cap', 'DoorCap')
                     counts[f'{tile} {cap}'] = counts.get(f'{tile} {cap}', 0) + 1
                     place(meshes, f'{PREFIX}{tile}_{cap}', f'{PREFIX}{tile}_{cap}_Pane', f'{obj.name} {cap}', location,
                           turn, coll, pane_coll).scale.z = height
@@ -1499,7 +1444,7 @@ def build_preview(label_text, rows, kits, meshes, origin, colls, rules=()):
         grille = KITS.get(tile, {}).get('grille')
         if grille:
             # The glass panel's floor, and the grille that stands with it (its own piece in the game, not sunk).
-            arms = {side for side, (dx, dy) in SIDE_OFFSETS.items() if (x + dx, y + dy) in walls}
+            arms = {side for side, (dx, dy) in SIDE_OFFSETS.items() if joins(tile, walls.get((x + dx, y + dy)))}
             piece, turns = tile_frame(arms, (x, y) in facing_east)
             for part, height in ((f'{grille}_Tile_{piece}', 1.0), (f'{tile}_Floor', CLEAR_HEIGHT)):
                 if PREFIX + part not in meshes:
@@ -1578,7 +1523,7 @@ def main():
     for kit_name, spec in KITS.items():
         if 'like' in spec or 'glass_of' in spec or kit_name in standing:
             continue
-        quarters, frame_materials, pane_materials = build_kit(spec)
+        quarters, frame_materials, pane_materials = hull_kit(kit_name) if kit_name in HULL_KITS else build_kit(spec)
         kits[kit_name] = set(quarters)
         for quarter, (frame, pane) in quarters.items():
             name = f'{PREFIX}{kit_name}_{quarter}'

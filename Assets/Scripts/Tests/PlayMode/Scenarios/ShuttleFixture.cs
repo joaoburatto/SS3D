@@ -79,7 +79,7 @@ namespace SS3D.Tests
             for (int i = 0; i < prefabs.GetObjectCount(); i++)
             {
                 NetworkObject prefab = prefabs.GetObject(true, i);
-                if (prefab != null && prefab.GetComponent<ShuttleGrid>() != null)
+                if (prefab != null && prefab.TryGetComponent(out ShuttleGrid shuttle) && shuttle.HasSolidDeck)
                 {
                     return prefab;
                 }

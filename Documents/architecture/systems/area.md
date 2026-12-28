@@ -50,6 +50,7 @@ Per-consumer power gating and **area-scoped APC cell drain** via [electricity](e
 - Server room metadata APIs: `AreaSubSystem.RenameArea`, `SetParentTag`, `SetDefaultRequiredAccess`; Map Editor Scripts → Rooms tab selects or creates rooms and edits these via RPCs gated by `MapEditorPermissions.TryAuthorize` (admin, or any non-Restricted player on `-sandbox`) in `MapEditorArea.cs`.
 - Resolve effective APC for a device: `AreaSubSystem.TryGetEffectiveApcForDevice`.
 - A room that needs no power (`AreaRecord.NeedsNoPower`, saved as `needsNoPower`, set in the room form): devices in it get no APC, `Electricity/UnmeteredRooms.cs` keeps them powered each electricity tick, and its lights follow only the wall switch.
+- A room that is a shuttle (`AreaRecord.IsShuttle`, saved as `isShuttle`, set in the room form): it floats with its hull while nobody has the map editor open ([shuttles](shuttles.md)).
 - Area rebuild / APC lifecycle invalidates electricity's per-APC consumer index and atmos's area→port index via `InvalidateAreaMembershipIndexes`.
 - Query lighting by tile: `IAreaLightingStateSource.TryGetLightingStateForTile`.
 - Subscribe to area lighting transitions: `OnAreaLightingStateChanged` (do **not** gate on obsolete `IsSetUp` — use `IWorldReady` / lighting snapshot; pure clients never flood).
@@ -68,7 +69,7 @@ Per-consumer power gating and **area-scoped APC cell drain** via [electricity](e
 
 ## Pitfalls
 
-- **Rooms aboard a shuttle are of their own map** and come from its APCs. They are neither painted nor saved, and never span a dock ([shuttles](shuttles.md)). Key by `TileCoord`: the same coordinates are a station room too.
+- **Rooms aboard a shuttle are of their own map** and come from its APCs. They are neither painted nor saved, and never span a dock ([shuttles](shuttles.md)). The exception is a shuttle room lifted off the station: it keeps its painted rooms and their records (`AreaPaintingService.PaintedHulls`), and nothing floods there. Key by `TileCoord`: the same coordinates are a station room too.
 - **Floor stripes/decals drew the whole station:** `AreaFloorStripeView` / `FloorDecalView` used to spawn quads for every chunk. They now cull via `TileAoiVisibility` (Map Editor still shows all). Hit 2026-07-28 (Metastation).
 - **APC area only fills front/right at game start, left empty until remove/re-add:** `ApcController.OnStartServer` → `RegisterApc` → flood runs during `TileMap.Load` while later chunks are still unplaced. Missing plenums look unwalkable, so BFS never claims that side; live mutation rebuild is deferred. Fix: `PersistenceSubSystem` wraps the load in `BeginDeferredAreaFlood` / `EndDeferredAreaFlood` (refloods after the full map exists, preserving AreaRecord metadata). Do not flood from `RegisterApc` while deferred. Tests: `DeferredFlood_*`, `FloodWithoutDefer_OnIncompleteMap_MissesUnplacedWestTiles`.
 - **Live structural clear must not reflood inside `OnTileCleared`:** `TileMap` notifies before occupant removal. `AreaSubSystem` sets `_pendingLiveBoundaryRecompute` and flushes on next `UpdateEvent` ([structural-destruction](structural-destruction.md)).

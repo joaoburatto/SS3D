@@ -1,6 +1,8 @@
 using NUnit.Framework;
 using SS3D.Rendering.URP;
+using SS3D.Systems.Furniture;
 using SS3D.Systems.Furniture.Editor;
+using SS3D.Tests;
 using UnityEngine;
 
 namespace EditorTests
@@ -29,6 +31,33 @@ namespace EditorTests
             Vector3 open = door.MultiplyPoint3x4(new Vector3(0.24f + 0.95f, 1.2f, 0f));
             Assert.IsTrue(DoorwayClipShader.Keeps(row0, row1, row2, shut), "a shut leaf is drawn");
             Assert.IsFalse(DoorwayClipShader.Keeps(row0, row1, row2, open), "a leaf slid 0.95 m into the wall is not");
+        }
+
+        [Test]
+        public void AboardAShuttle_TheBoxGoesWithTheDoor()
+        {
+            GameObject door = new("Door");
+            Material leaf = new(Shader.Find("SS3D/Station"));
+            leaf.EnableKeyword(DoorwayClipShader.Keyword);
+            try
+            {
+                DoorwayClip clip = door.AddComponent<DoorwayClip>();
+                PrivateFields.Set(clip, "_placed", true);
+                Material copy = clip.OwnCopy(leaf);
+
+                door.transform.SetPositionAndRotation(new Vector3(30f, 0f, 4f), Quaternion.Euler(0f, 25f, 0f));
+                clip.Carry(default);
+
+                Assert.IsTrue(DoorwayClipShader.TryGetRows(copy, out Vector4 row0, out Vector4 row1, out Vector4 row2));
+                Assert.IsTrue(DoorwayClipShader.Keeps(row0, row1, row2, door.transform.TransformPoint(new Vector3(0.24f, 1.2f, 0f))));
+                Assert.IsFalse(DoorwayClipShader.Keeps(row0, row1, row2, new Vector3(0.24f, 1.2f, 0f)), "it stayed where the door was");
+                Object.DestroyImmediate(copy);
+            }
+            finally
+            {
+                Object.DestroyImmediate(door);
+                Object.DestroyImmediate(leaf);
+            }
         }
 
         [Test]

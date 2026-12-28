@@ -430,20 +430,75 @@ namespace SS3D.Tests.EditMode
             }
         }
 
-        // Guards: a shuttle window ends at a door in an end piece of its own, and keeps its own flat end elsewhere (owner, 2026-12-24)
+        // Guards: a shuttle window closes itself with the same end at a door, a wall and in the open, with no cap over it (owner, 2026-12-26)
         [Test]
-        public void ShuttleWindow_TakesItsDoorEndAtDoorsOnly()
+        public void ShuttleWindow_EndsInItsPostEverywhere()
         {
             DualGridWallKit window = LoadKit("DualGridShuttleWindow");
-            Assert.IsTrue(window.HasDoorCaps);
-
             byte run = Bits(Direction.West, Direction.East);
-            uint atDoor = DualGridWallMeshes.ShapeOf(window, run, None, Bits(Direction.East));
+            byte east = Bits(Direction.East);
             uint freeEnd = DualGridWallMeshes.ShapeOf(window, Bits(Direction.West), None, None);
-            Assert.IsTrue(DualGridQuarterPicker.IsDoorCapEast(atDoor, 0));
-            Assert.IsTrue(DualGridQuarterPicker.IsDoorCapNorth(atDoor, 1));
-            Assert.IsFalse(DualGridQuarterPicker.IsDoorCapEast(freeEnd, 0));
+            Assert.AreEqual(DualGridQuarter.PostE, DualGridQuarterPicker.At(freeEnd, 0));
+            Assert.AreEqual(DualGridQuarter.PostN, DualGridQuarterPicker.At(freeEnd, 1));
+            Assert.IsFalse(DualGridQuarterPicker.HasCapEast(freeEnd, 0));
+            Assert.AreEqual(freeEnd, DualGridWallMeshes.ShapeOf(window, run, None, east), "at a door");
+            Assert.AreEqual(freeEnd, DualGridWallMeshes.ShapeOf(window, run, east, None), "at a wall");
+
+            uint corner = DualGridWallMeshes.ShapeOf(window, Bits(Direction.North, Direction.East), None, east);
+            Assert.AreEqual(DualGridQuarter.InnerPostE, DualGridQuarterPicker.At(corner, 0), "an inside corner closes itself too");
+
+            Mesh end = DualGridWallMeshes.Build(window, freeEnd, false);
+            try
+            {
+                Assert.AreEqual(0.55f, end.bounds.max.x, 0.001f, "the end reaches 5 cm past the tile's edge");
+            }
+            finally
+            {
+                Object.DestroyImmediate(end);
+            }
+        }
+
+        // Guards: a hull wall takes the one flat cap wherever it ends, windows included (owner, 2026-12-26)
+        [Test]
+        public void HullWall_CapsItselfFlat()
+        {
+            DualGridWallKit wall = LoadKit("DualGridShuttleWall");
+            Assert.IsTrue(DualGridWallKit.CapsAgainst(wall, LoadKit("DualGridShuttleWindow")));
+
+            uint freeEnd = DualGridWallMeshes.ShapeOf(wall, Bits(Direction.West), None, None);
             Assert.IsTrue(DualGridQuarterPicker.HasCapEast(freeEnd, 0));
+            Assert.AreEqual(freeEnd, DualGridWallMeshes.ShapeOf(wall, Bits(Direction.West, Direction.East), None, Bits(Direction.East)));
+
+            Mesh end = DualGridWallMeshes.Build(wall, freeEnd, false);
+            try
+            {
+                Assert.AreEqual(0.5f, end.bounds.max.x, 0.001f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(end);
+            }
+        }
+
+        // Guards: a hull piece's dark floor shows in the room only (owner, 2026-12-26: "just hide that black part on the outer part")
+        [TestCase("DualGridShuttleWall", 0.497f)]
+        [TestCase("DualGridShuttleWindow", 0.475f)]
+        public void Hull_StandsOnItsFloorInTheRoomOnly(string piece, float face)
+        {
+            DualGridWallKit kit = LoadKit(piece);
+            Assert.IsTrue(kit.IsHull);
+
+            uint run = DualGridWallMeshes.ShapeOf(kit, Bits(Direction.West, Direction.East), None, None);
+            Mesh hull = DualGridWallMeshes.Build(kit, run, false, 0b1001);
+            try
+            {
+                Assert.AreEqual(face, hull.bounds.max.z, 0.002f, "north, outside: nothing past its own face");
+                Assert.AreEqual(-0.5f, hull.bounds.min.z, 0.001f, "south, the room: its floor reaches the tile's edge");
+            }
+            finally
+            {
+                Object.DestroyImmediate(hull);
+            }
         }
 
         // Guards: only the shuttle's own walls and windows are hull, so station walls never join it (owner, 2026-12-24)

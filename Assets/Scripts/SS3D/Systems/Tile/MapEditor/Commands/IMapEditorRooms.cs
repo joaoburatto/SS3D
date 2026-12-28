@@ -27,7 +27,7 @@ namespace SS3D.Systems.Tile.MapEditor.Commands
 
         /// <summary>
         /// Makes <paramref name="rooms"/> and gives each cell the one it names (counted from 1).
-        /// A name still on the map after that gets a number, so a shuttle placed over itself keeps its rooms' names. Null when
+        /// A name still on the map after that gets a number, so a template placed over itself keeps its rooms' names. Null when
         /// nothing changed.
         /// </summary>
         IRoomMembershipChange Bring(IReadOnlyList<TileGroupRoom> rooms, IReadOnlyDictionary<Vector2Int, ushort> cells);

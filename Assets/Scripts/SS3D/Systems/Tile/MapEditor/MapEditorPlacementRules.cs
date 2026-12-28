@@ -31,16 +31,19 @@ namespace SS3D.Systems.Tile.MapEditor
     /// <summary>A cell the editor lays a subfloor on before placing what needs one.</summary>
     public readonly struct SubfloorCell
     {
-        public SubfloorCell(Vector3 position, bool replacesGrating)
+        public SubfloorCell(Vector3 position, bool replacesExisting)
         {
             Position = position;
-            ReplacesGrating = replacesGrating;
+            ReplacesExisting = replacesExisting;
         }
 
         public Vector3 Position { get; }
 
-        /// <summary>A catwalk or lattice is swapped for the subfloor, since turf can't stand on one; its wires and pipes stay.</summary>
-        public bool ReplacesGrating { get; }
+        /// <summary>
+        /// What is there is swapped for the subfloor and its wires and pipes stay: a catwalk or lattice, since turf can't stand
+        /// on one, or the station's plenum under a shuttle's hull or floor.
+        /// </summary>
+        public bool ReplacesExisting { get; }
     }
 
     /// <summary>What one map editor placement will do: place (with or without replacing), skip, or refuse.</summary>
@@ -96,6 +99,7 @@ namespace SS3D.Systems.Tile.MapEditor
     /// server's commands so both agree on what a click does:
     /// <list type="bullet">
     /// <item>Auto subfloor: anything that needs a subfloor gets one when its cell has none (or only a catwalk under turf).</item>
+    /// <item>A shuttle's hull, floors and airlock always get their own base (<see cref="ShuttleHullRules.Base"/>), auto subfloor or not.</item>
     /// <item>Paint-over: floors repaint floors, walls go over floors and walls, doors go into floors, walls and doors,
     /// all without Alt. Floors never replace walls or doors, and walls never replace doors, unless Alt is held.</item>
     /// <item>Placing the same object where it already is does nothing, silently.</item>
@@ -108,6 +112,10 @@ namespace SS3D.Systems.Tile.MapEditor
     {
         /// <summary>The subfloor asset auto subfloor lays (<see cref="GenericObjectSo.NameString"/>).</summary>
         public const string SubfloorAssetName = "Plenum";
+
+        /// <summary>The subfloor laid under <paramref name="tile"/>: a shuttle's parts stand on the shuttle's own.</summary>
+        public static string SubfloorFor(TileObjectSo tile) =>
+            ShuttleHullRules.IsPart(tile.NameString) ? ShuttleHullRules.Base : SubfloorAssetName;
 
         /// <summary>Largest drag the editor previews and sends: a 64 × 64 rectangle.</summary>
         public const int MaxDragCells = 4096;
@@ -283,10 +291,12 @@ namespace SS3D.Systems.Tile.MapEditor
             if (clearsGrille)
                 failures = Array.FindAll(failures, failure => failure != BuildFailReason.NoWallsOnFurniture);
 
-            if (failures.Length == 0)
+            bool bringsBase = ShuttleHullRules.BringsBase(tile);
+            if (failures.Length == 0 && !bringsBase)
                 return PlacementPlan.Place(replace, clearsGrille: clearsGrille);
 
-            if (!autoSubfloor || tile.layer == TileLayer.Plenum || !OnlySubfloorFailures(failures))
+            if (failures.Length > 0
+                && ((!autoSubfloor && !bringsBase) || tile.layer == TileLayer.Plenum || !OnlySubfloorFailures(failures)))
                 return PlacementPlan.Blocked(failures, replace);
 
             List<SubfloorCell> subfloor = new(1);
@@ -298,12 +308,14 @@ namespace SS3D.Systems.Tile.MapEditor
                     return PlacementPlan.Blocked(failures, replace);
 
                 if (plenum.IsEmpty())
-                    subfloor.Add(new SubfloorCell(footprint, replacesGrating: false));
-                else if (tile.layer == TileLayer.Turf && BuildChecker.IsGrating(plenum.PlacedObject.NameString))
-                    subfloor.Add(new SubfloorCell(footprint, replacesGrating: true));
+                    subfloor.Add(new SubfloorCell(footprint, replacesExisting: false));
+                else if (bringsBase
+                             ? plenum.PlacedObject.NameString != ShuttleHullRules.Base
+                             : tile.layer == TileLayer.Turf && BuildChecker.IsGrating(plenum.PlacedObject.NameString))
+                    subfloor.Add(new SubfloorCell(footprint, replacesExisting: true));
             }
 
-            return subfloor.Count > 0
+            return subfloor.Count > 0 || failures.Length == 0
                 ? PlacementPlan.Place(replace, subfloor, clearsGrille)
                 : PlacementPlan.Blocked(failures, replace);
         }

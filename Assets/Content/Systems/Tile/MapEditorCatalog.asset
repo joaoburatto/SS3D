@@ -5425,6 +5425,14 @@ MonoBehaviour:
     VariantLabel: Dark
     SearchTags:
     - machines
+  - AssetName: ShuttlePlenum
+    Mode: 1
+    Subcategory: 200
+    Heading: 
+    Family: 
+    VariantLabel: 
+    SearchTags:
+    - subfloor
   - AssetName: ShuttleSeat
     Mode: 0
     Subcategory: 104

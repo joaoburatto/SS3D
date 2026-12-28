@@ -49,7 +49,7 @@ namespace EditorTests
                 TileMapTestUtilities.MapContext map = TileMapTestUtilities.CreateContext(objects);
                 AreaRegistry registry = new();
                 AreaPaintingService painting = new(map.Map, map.Query, registry, new List<IAreaApcOrigin>()) { HasAuthoredAreas = true };
-                registry.Register(new AreaRecord { Id = new AreaId(1), DisplayName = "Shuttle", NeedsNoPower = true });
+                registry.Register(new AreaRecord { Id = new AreaId(1), DisplayName = "Shuttle", NeedsNoPower = true, IsShuttle = true });
                 // A painted room with no tile of its own is dropped on load.
                 TileMapTestUtilities.PlacePlenum(map, Vector3.zero);
                 map.Map.TrySetAreaId(new TileCoord(map.Map.MapId, 0, 0), 1);
@@ -58,6 +58,7 @@ namespace EditorTests
                 painting.RestoreRecords(saved, true);
                 Assert.IsTrue(registry.TryGet(new AreaId(1), out AreaRecord room));
                 Assert.IsTrue(room.NeedsNoPower);
+                Assert.IsTrue(room.IsShuttle);
             }
             finally
             {
@@ -68,7 +69,9 @@ namespace EditorTests
                 }
             }
 
-            Assert.IsFalse(JsonUtility.FromJson<SavedAreaRecord>("{\"id\":1,\"displayName\":\"Bridge\"}").needsNoPower);
+            SavedAreaRecord older = JsonUtility.FromJson<SavedAreaRecord>("{\"id\":1,\"displayName\":\"Bridge\"}");
+            Assert.IsFalse(older.needsNoPower);
+            Assert.IsFalse(older.isShuttle);
         }
 
         private sealed class Consumer : IPowerConsumer, IGridOnlyConsumer

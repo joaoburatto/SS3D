@@ -97,18 +97,6 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
                 PublishNeighbourKinds(_neighbourKinds);
         }
 
-        /// <summary>How far the face on the wall's <paramref name="side"/> (north, east, south or west) stands from its centre: a hull's outside is thicker.</summary>
-        public float FaceDepthToward(Direction side)
-        {
-            if (_kit == null)
-                return 0f;
-
-            // The two corners on that side: the one that calls it north, and the one before it, which calls it east.
-            int first = (int)side / 2;
-            int both = (1 << first) | (1 << ((first + 3) % DualGridQuarterPicker.Corners));
-            return _kit.OutsideFaceDepth > 0f && (OutsideCorners & both) == both ? _kit.OutsideFaceDepth : _kit.FaceDepth;
-        }
-
         /// <summary>Shows or hides the glass on this machine (nothing syncs it yet).</summary>
         public void SetPaneVisible(bool visible)
         {
@@ -155,17 +143,12 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
             _resolver.Kit = _kit;
             _resolver.OtherKinds = OtherKinds;
             _resolver.DoorSides = DoorSides;
-            bool turned = _resolver.OutsideCorners != OutsideCorners;
             _resolver.OutsideCorners = OutsideCorners;
             _resolver.LoneEastWest = PlacedObject != null && IsEastWest(PlacedObject.Direction);
 
             // Before the frame: the view then refreshes the damage overlays, which copy every renderer's mesh.
             ApplyPane(connections);
             base.ApplyEngineConnections(connections);
-
-            // What hangs on the wall moves with its face.
-            if (turned)
-                Construction.WallMountStandoff.RefreshCell(TileMaps.TileOf(transform));
         }
 
         /// <summary>
@@ -287,7 +270,7 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
                     capped |= 1 << (int)direction;
             }
 
-            byte outside = _kit != null && _kit.HasOutside
+            byte outside = _kit != null && _kit.IsHull
                 ? DualGridOutside.CornersOf(map, PlacedObject, connections, IsEastWest(PlacedObject.Direction))
                 : (byte)0;
             return (uint)(otherKinds | (capped << 8) | (outside << 16));

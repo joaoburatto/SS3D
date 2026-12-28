@@ -4,8 +4,8 @@ using UnityEngine;
 namespace SS3D.Systems.Tile.Connections.DualGrid
 {
     /// <summary>
-    /// Which corners of a hull wall face outside the shuttle, where it draws its straight outer pieces
-    /// (<see cref="DualGridWallKit.FrameOf(DualGridQuarter, bool)"/>; owner, 2026-12-24). A cell is outside when it is open
+    /// Which corners of a hull wall face outside the shuttle, where it stands on no dark floor
+    /// (<see cref="DualGridWallKit.RoomFloor"/>; owner, 2026-12-26). A cell is outside when it is open
     /// space (no plating, or only lattice) or holds a station wall, which the hull doesn't join
     /// (<see cref="ShuttleHullRules"/>). The server works it out and <see cref="DualGridWallConnector"/> syncs it, since a
     /// client may not have the plating beside a wall yet.

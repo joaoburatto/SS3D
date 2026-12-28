@@ -141,7 +141,7 @@ namespace SS3D.Systems.Testing
             for (int i = 0; i < InstanceFinder.NetworkManager.SpawnablePrefabs.GetObjectCount(); i++)
             {
                 NetworkObject candidate = InstanceFinder.NetworkManager.SpawnablePrefabs.GetObject(true, i);
-                if (candidate != null && candidate.GetComponent<ShuttleGrid>() != null)
+                if (candidate != null && candidate.TryGetComponent(out ShuttleGrid shuttle) && shuttle.HasSolidDeck)
                 {
                     prefab = candidate;
                 }

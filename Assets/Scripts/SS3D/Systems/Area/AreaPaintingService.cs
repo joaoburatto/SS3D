@@ -7,8 +7,9 @@ using UnityEngine;
 namespace SS3D.Systems.Area
 {
     /// <summary>
-    /// Authoritative tile membership edits on the station. Geometry never repartitions an authored map. A shuttle's rooms are
-    /// never painted: they follow its APCs (<see cref="AreaFloodFillService"/>), and are neither saved nor relinked here.
+    /// Authoritative tile membership edits on the station. Geometry never repartitions an authored map. A shuttle's rooms
+    /// follow its APCs (<see cref="AreaFloodFillService"/>), and are neither saved nor relinked here, unless it was lifted off
+    /// the station with its painted rooms (<see cref="PaintedHulls"/>).
     /// </summary>
     public sealed class AreaPaintingService
     {
@@ -17,6 +18,10 @@ namespace SS3D.Systems.Area
         private readonly AreaRegistry _registry;
         private readonly IReadOnlyList<IAreaApcOrigin> _apcs;
         public bool HasAuthoredAreas { get; set; }
+
+        /// <summary>The map ids of the shuttles whose rooms are the station's own, painted ones: never flooded, and their APCs power them.</summary>
+        public HashSet<int> PaintedHulls { get; } = new();
+
         public event Action Changed;
 
         public AreaPaintingService(TileMap map, ITileQueryService query, AreaRegistry registry, IReadOnlyList<IAreaApcOrigin> apcs)
@@ -30,8 +35,9 @@ namespace SS3D.Systems.Area
         /// <summary>Whether <paramref name="apc"/> powers the painted room it stands in, instead of flooding its own.</summary>
         public bool IsInPaintedRoom(IAreaApcOrigin apc) => HasAuthoredAreas && !IsAboard(apc);
 
-        /// <summary>Whether <paramref name="apc"/> is on a shuttle.</summary>
-        public bool IsAboard(IAreaApcOrigin apc) => apc != null && IsLive(apc) && apc.OriginTile.MapId != _map.MapId;
+        /// <summary>Whether <paramref name="apc"/> is on a shuttle whose rooms follow its APCs.</summary>
+        public bool IsAboard(IAreaApcOrigin apc) =>
+            apc != null && IsLive(apc) && apc.OriginTile.MapId != _map.MapId && !PaintedHulls.Contains(apc.OriginTile.MapId);
 
         public SavedAreaRecord[] CaptureRecords()
         {
@@ -49,7 +55,7 @@ namespace SS3D.Systems.Area
                     hasDepartmentalLightTint = room.HasDepartmentalLightTint,
                     departmentalLightTint = room.DepartmentalLightTint,
                     defaultRequiredAccessBits = room.DefaultRequiredAccess.Value,
-                    lightingSwitchOn = room.LightingSwitchOn, needsNoPower = room.NeedsNoPower,
+                    lightingSwitchOn = room.LightingSwitchOn, needsNoPower = room.NeedsNoPower, isShuttle = room.IsShuttle,
                 });
             }
             return result.ToArray();
@@ -72,7 +78,7 @@ namespace SS3D.Systems.Area
                     HasDepartmentalLightTint = room.hasDepartmentalLightTint,
                     DepartmentalLightTint = room.departmentalLightTint,
                     DefaultRequiredAccess = new IdAccess.AccessMask(room.defaultRequiredAccessBits),
-                    LightingSwitchOn = room.lightingSwitchOn, NeedsNoPower = room.needsNoPower,
+                    LightingSwitchOn = room.lightingSwitchOn, NeedsNoPower = room.needsNoPower, IsShuttle = room.isShuttle,
                 });
                 _registry.EnsureNextIdAbove(room.id);
             }
@@ -162,6 +168,31 @@ namespace SS3D.Systems.Area
         }
 
         /// <summary>
+        /// Takes the rooms off <paramref name="cells"/> of the station, whose floor is about to go aboard a shuttle, and says
+        /// which room each was in. The rooms themselves stay, for <see cref="PutRooms"/>.
+        /// </summary>
+        public Dictionary<Vector2Int, ushort> TakeRooms(IEnumerable<Vector2Int> cells)
+        {
+            Dictionary<Vector2Int, ushort> taken = new();
+            foreach (Vector2Int cell in cells)
+            {
+                TileCoord coord = new(_map.MapId, cell);
+                if (!_map.TryGetAreaId(coord, out ushort room) || room == AreaId.None) continue;
+                taken[cell] = room;
+                _map.TrySetAreaId(coord, AreaId.None);
+            }
+            return taken;
+        }
+
+        /// <summary>Puts rooms <see cref="TakeRooms"/> took on <paramref name="map"/>, each cell moved by <paramref name="step"/>.</summary>
+        public void PutRooms(TileMap map, IReadOnlyDictionary<Vector2Int, ushort> rooms, Vector2Int step)
+        {
+            foreach (KeyValuePair<Vector2Int, ushort> room in rooms)
+                map.TrySetAreaId(new TileCoord(map.MapId, room.Key + step), room.Value);
+            NotifyChanged();
+        }
+
+        /// <summary>
         /// The <paramref name="candidates"/> that keep no walkable tile once <paramref name="after"/> lands, unregistered by the
         /// change. Their leftover tiles (APC origins on walls) are cleared in the same step.
         /// </summary>
@@ -199,7 +230,7 @@ namespace SS3D.Systems.Area
             Dictionary<ushort, int> counts = new();
             foreach (IAreaApcOrigin apc in _apcs)
             {
-                if (!IsLive(apc) || IsAboard(apc)) continue;
+                if (!IsLive(apc) || apc.OriginTile.MapId != _map.MapId) continue;
                 TileCoord coord = GetApcMembershipTile(apc);
                 if (overrides == null || !overrides.TryGetValue(coord.Grid, out ushort id)) _map.TryGetAreaId(coord, out id);
                 if (id != AreaId.None) counts[id] = counts.GetValueOrDefault(id) + 1;
@@ -230,8 +261,8 @@ namespace SS3D.Systems.Area
             foreach (IAreaApcOrigin apc in _apcs) if (IsLive(apc) && !IsAboard(apc)) apc.SetMultipleApcsInArea(false);
             foreach (IAreaApcOrigin apc in _apcs)
             {
-                if (!IsLive(apc) || IsAboard(apc) || !_map.TryGetAreaId(GetApcMembershipTile(apc), out ushort id) ||
-                    !_registry.TryGet(new AreaId(id), out AreaRecord record)) continue;
+                if (!IsLive(apc) || IsAboard(apc) || !_query.TryGetAreaId(GetApcMembershipTile(apc), out AreaId id) ||
+                    !_registry.TryGet(id, out AreaRecord record)) continue;
                 if (record.Apc != null)
                 {
                     record.Apc.SetMultipleApcsInArea(true);

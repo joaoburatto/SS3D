@@ -248,7 +248,7 @@ namespace SS3D.Systems.Tile.MapEditor.Commands
 
             if (plan.Subfloor.Count > 0)
             {
-                if (ctx.ResolveAsset(MapEditorPlacementRules.SubfloorAssetName) is not TileObjectSo subfloor)
+                if (ctx.ResolveAsset(MapEditorPlacementRules.SubfloorFor(tile)) is not TileObjectSo subfloor)
                     return false;
 
                 foreach (SubfloorCell cell in plan.Subfloor)
@@ -259,7 +259,7 @@ namespace SS3D.Systems.Tile.MapEditor.Commands
                         AssetName = subfloor.NameString,
                         Position = cell.Position,
                         Direction = Direction.North,
-                        ReplaceExisting = cell.ReplacesGrating,
+                        ReplaceExisting = cell.ReplacesExisting,
                     }, ctx));
                 }
             }

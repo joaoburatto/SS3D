@@ -6,12 +6,15 @@ namespace SS3D.Systems.Area
     public sealed partial class AreaSubSystem
     {
         private AreaPaintingService _painting;
+
+        /// <summary>Server: the painted rooms, for what takes them aboard a shuttle. Null until there is a station.</summary>
+        internal AreaPaintingService Painting => _painting;
+
         public bool HasAuthoredAreas => _painting != null && _painting.HasAuthoredAreas;
 
         public AreaRecord CreateAuthoredRoom(string name = null)
         {
-            if (this.RefuseOnClient()) return null;
-            if (_painting == null) return null;
+            if (this.RefuseOnClient() || _painting == null) return null;
             AreaRecord room = new() { Id = _registry.AllocateId(), DisplayName = string.IsNullOrWhiteSpace(name) ? _painting.NextRoomName() : name.Trim(), ParentTag = "" };
             _registry.Register(room);
             _painting.HasAuthoredAreas = true;
@@ -39,15 +42,9 @@ namespace SS3D.Systems.Area
         public bool TryPaintArea(ushort target, IReadOnlyList<UnityEngine.Vector2Int> tiles,
             out AreaPaintingService.AreaPaintChange change, out string error)
         {
-            if (this.RefuseOnClient())
-            {
-                change = default;
-                error = default;
-                return false;
-            }
-
             change = null;
             error = "Area system is not ready.";
+            if (this.RefuseOnClient()) return false;
             return _painting != null && _painting.TryPaint(target, tiles, out change, out error);
         }
 
@@ -55,13 +52,8 @@ namespace SS3D.Systems.Area
         public bool TryAssignRooms(IReadOnlyDictionary<UnityEngine.Vector2Int, ushort> rooms,
             out AreaPaintingService.AreaPaintChange change)
         {
-            if (this.RefuseOnClient())
-            {
-                change = default;
-                return false;
-            }
-
             change = null;
+            if (this.RefuseOnClient()) return false;
             return _painting != null && _painting.TryAssign(rooms, out change);
         }
 

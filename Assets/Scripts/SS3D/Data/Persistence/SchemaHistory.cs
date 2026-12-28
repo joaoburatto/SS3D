@@ -56,6 +56,9 @@ namespace SS3D.Data.Persistence
             new(10, new[] { "area.needsNoPower" },
                 "A room can need no power (needsNoPower, a shuttle's): everything in it runs without an APC. Older saves "
                 + "have none: every room needs power. An older build ignores it, and the room is dark."),
+            new(11, new[] { "area.isShuttle" },
+                "A room can be a shuttle (isShuttle): it floats with its hull while nobody edits the map. Older saves have "
+                + "none. An older build ignores it, and the shuttle stands still."),
         };
     }
 }

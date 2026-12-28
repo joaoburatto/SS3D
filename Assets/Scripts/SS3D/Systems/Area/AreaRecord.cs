@@ -46,6 +46,12 @@ namespace SS3D.Systems.Area
         /// </summary>
         public bool NeedsNoPower;
 
+        /// <summary>
+        /// The room is aboard a shuttle: with the hull around it, it floats on a grid of its own while nobody edits the map
+        /// (<see cref="Shuttles.ShuttleRoomSubSystem"/>).
+        /// </summary>
+        public bool IsShuttle;
+
         // Future: NormalFixtures[], EmergencyFixtures[]
     }
 }

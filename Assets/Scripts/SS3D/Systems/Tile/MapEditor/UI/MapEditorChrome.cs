@@ -142,6 +142,14 @@ namespace SS3D.Systems.Tile.MapEditor.UI
             return field;
         }
 
+        /// <summary>A room-form switch; its <paramref name="tooltip"/> says what it does.</summary>
+        public static MapEditorView.SwitchRow AddAreaFormSwitch(VisualElement container, string label, string name, string tooltip, bool on)
+        {
+            MapEditorView.SwitchRow row = new(label, on) { name = name, tooltip = tooltip };
+            container.Add(row);
+            return row;
+        }
+
         private static void AddHintText(VisualElement bar, string text)
         {
             if (string.IsNullOrEmpty(text))

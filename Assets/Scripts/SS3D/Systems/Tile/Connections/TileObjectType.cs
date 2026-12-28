@@ -36,6 +36,9 @@ namespace SS3D.Systems.Tile
         Poker,
         Steel,
         Wood,
-        Carpet
+        Carpet,
+
+        /// <summary>A shuttle's base (<see cref="ShuttleHullRules.Base"/>): it joins its own kind only, so its shell closes beside the station.</summary>
+        Shuttle,
     }
 }

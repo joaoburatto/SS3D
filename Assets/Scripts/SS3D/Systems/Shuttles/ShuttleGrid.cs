@@ -45,6 +45,9 @@ namespace SS3D.Systems.Shuttles
         /// <summary>The solid deck of a grid without tiles, in its own coordinates (x and z, metres); empty for one with tiles.</summary>
         [SerializeField] private Rect _deck;
 
+        [Tooltip("How it drifts while nothing holds it. None at a dock.")]
+        [SerializeField] private GridSway _sway;
+
         private readonly GridTrack _track = new();
         private readonly List<IGridPassenger> _passengers = new();
         private readonly List<IGridPassenger> _carrying = new();
@@ -57,6 +60,12 @@ namespace SS3D.Systems.Shuttles
         /// <summary>Server: where the grid is at this tick; shown only later, through the track.</summary>
         private GridFrame _serverFrame;
         private GridFrame _sentFrame;
+
+        /// <summary>Server: where whoever flies it, or the dock, put it. <see cref="_serverFrame"/> sways about this.</summary>
+        private GridFrame _serverCourse;
+
+        /// <summary>Server: the last tick a dock held it, or the one it spawned in.</summary>
+        private uint _heldTick;
 
         /// <summary>Server: the last tick's pose with the speed it had, which drawing in starts from.</summary>
         private GridFrame _serverMotion;
@@ -74,6 +83,9 @@ namespace SS3D.Systems.Shuttles
         public ushort Id => (ushort)(ObjectId + 1);
 
         private GridHull Hull => _hull ??= new GridHull(_deck);
+
+        /// <summary>It has a solid deck instead of tiles: the test platform.</summary>
+        public bool HasSolidDeck => _deck.width > 0f;
 
         NetworkBehaviour IMapRoot.AsParent => this;
 
@@ -159,19 +171,20 @@ namespace SS3D.Systems.Shuttles
             Despawn();
         }
 
-        /// <summary>Server, once a tick: where the grid is now. Ignored while it docks or is docked.</summary>
+        /// <summary>Server, once a tick: where the grid is now, give or take its sway. Ignored while it docks or is docked.</summary>
         public void ServerSetFrame(Vector3 position, float yaw)
         {
             if (ServerDockPhase == DockPhase.Free)
             {
-                _serverFrame = new GridFrame(position, yaw);
+                _serverCourse = new GridFrame(position, yaw);
+                _serverFrame = Afloat();
             }
         }
 
         /// <summary>Server: has it drawn in with <paramref name="hatch"/>, on its own map, against the station's <paramref name="dock"/>.</summary>
         public DockRefusal ServerDock(TileEdge hatch, TileEdge dock) => _docking?.TryStart(_serverMotion, hatch, dock) ?? DockRefusal.NoPort;
 
-        /// <summary>Server: lets go of the dock. It stays where it is until <see cref="ServerSetFrame"/> moves it.</summary>
+        /// <summary>Server: lets go of the dock. It floats where it is until <see cref="ServerSetFrame"/> moves it.</summary>
         public void ServerUndock() => _docking?.Release();
 
         /// <summary>What goes along with it, on this peer.</summary>
@@ -198,7 +211,9 @@ namespace SS3D.Systems.Shuttles
             if (IsServerInitialized)
             {
                 _serverFrame = Shown;
+                _serverCourse = Shown;
                 _serverMotion = Shown;
+                _heldTick = TimeManager.Tick;
                 TimeManager.OnPostTick += ServerPostTick;
             }
 
@@ -261,13 +276,19 @@ namespace SS3D.Systems.Shuttles
         private void ServerPostTick()
         {
             float seconds = (float)TimeManager.TickDelta;
+            uint tick = TimeManager.Tick;
             if (ServerDockPhase != DockPhase.Free)
             {
-                _serverFrame = _docking.Step(seconds);
+                _serverCourse = _docking.Step(seconds);
+                _serverFrame = _serverCourse;
+                _heldTick = tick;
+            }
+            else
+            {
+                _serverFrame = Afloat();
             }
 
             _serverMotion = GridFrame.Between(_serverMotion, _serverFrame, 1f, seconds);
-            uint tick = TimeManager.Tick;
             bool first = _track.Count == 0;
             bool moving = first || (_serverFrame.Position - _sentFrame.Position).sqrMagnitude > 1e-10f
                 || Mathf.Abs(Mathf.DeltaAngle(_serverFrame.Yaw, _sentFrame.Yaw)) > 1e-3f;
@@ -285,6 +306,8 @@ namespace SS3D.Systems.Shuttles
             Send(tick, _serverFrame);
             (_sentFrame, _sentTick, _sentMoving) = (_serverFrame, tick, moving);
         }
+
+        private GridFrame Afloat() => _sway.At(_serverCourse, (TimeManager.Tick - _heldTick) * (float)TimeManager.TickDelta);
 
         private void Send(uint tick, in GridFrame frame)
         {

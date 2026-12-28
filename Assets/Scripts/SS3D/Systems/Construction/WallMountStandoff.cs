@@ -20,7 +20,7 @@ namespace SS3D.Systems.Construction
     /// </para>
     /// <para>
     /// The experimental dual-grid walls are thinner and classic height: a mount on one comes in to its face
-    /// (<see cref="DualGridWallConnector.FaceDepthToward"/>, against the classic face's <see cref="ClassicFaceDepth"/>), and a light
+    /// (<see cref="DualGridWallKit.FaceDepth"/>, against the classic face's <see cref="ClassicFaceDepth"/>), and a light
     /// on one comes down as on a classic wall (<see cref="ClassicWallHeight.SetOnShortWall"/>).
     /// </para>
     /// <para>
@@ -99,7 +99,7 @@ namespace SS3D.Systems.Construction
             MapFrame frame = map != null ? map.Frame : default;
             Vector2Int facing = Facing(frame);
             DualGridWallConnector dualGrid = DualGridWallAt(map, cell);
-            float depth = dualGrid != null ? dualGrid.FaceDepthToward((Direction)(2 * Side(facing))) : 0f;
+            float depth = dualGrid != null && dualGrid.Kit != null ? dualGrid.Kit.FaceDepth : 0f;
             float inset = depth > 0f ? ClassicFaceDepth - depth : 0f;
             Standoff = (WallPanels.IsPanelledAt(cell, Side(facing)) ? PanelDepth : 0f) - inset;
             if (TryGetComponent(out ClassicWallHeight height))

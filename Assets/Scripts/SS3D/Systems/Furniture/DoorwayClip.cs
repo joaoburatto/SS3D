@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SS3D.Rendering.URP;
+using SS3D.Systems.Shuttles;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -16,9 +17,10 @@ namespace SS3D.Systems.Furniture
     /// gizmo, live in Play. What rides a leaf at runtime (a damage overlay) draws with this door's copy of its material,
     /// from <see cref="OwnCopy"/>, which holds the box too; a bullet hole on a leaf is <see cref="Attach"/>ed. A skinned
     /// airlock also carries the recipe's input here (its frame bones and imported mesh), so a new one needs no edit to
-    /// <c>AirlockDoorwayClipRecipe</c>.
+    /// <c>AirlockDoorwayClipRecipe</c>. The shaders take the box in world space, so aboard a shuttle it is put in again each
+    /// time the hull moves (<see cref="Carry"/>).
     /// </summary>
-    public sealed class DoorwayClip : MonoBehaviour
+    public sealed class DoorwayClip : MonoBehaviour, IGridPassenger
     {
         [Tooltip("Middle of the doorway box, in this object's space. The leaves are drawn only inside the box.")]
         [SerializeField]
@@ -61,6 +63,9 @@ namespace SS3D.Systems.Furniture
 
         /// <summary>Bullet holes riding a leaf, their objects switched off once wholly outside the box; this ticks only while there are any.</summary>
         private readonly List<DecalProjector> _marks = new();
+
+        /// <summary>The shuttle the door is built on; null on the station.</summary>
+        private ShuttleGrid _grid;
 
         public Vector3 Center => _center;
 
@@ -122,9 +127,9 @@ namespace SS3D.Systems.Furniture
         }
 
         /// <summary>
-        /// Puts the box where the door stands now. Runs in <see cref="Start"/>, once the door is on its tile; code that
-        /// moves a door after that calls it (nothing does: a tile object is placed once, and the map editor's hologram
-        /// copies switch this component off).
+        /// Puts the box where the door stands now. Runs in <see cref="Start"/>, once the door is on its tile, and aboard a
+        /// shuttle whenever it moves; other code that moves a door calls it (nothing does: a tile object is placed once, and
+        /// the map editor's hologram copies switch this component off).
         /// </summary>
         public void Refresh()
         {
@@ -138,6 +143,23 @@ namespace SS3D.Systems.Furniture
             {
                 DoorwayClipShader.SetRows(copy, row0, row1, row2);
             }
+        }
+
+        /// <summary>The door hangs under the hull and moved with it; its box is in world space and didn't.</summary>
+        public void Carry(in GridShift shift) => Refresh();
+
+        public void Rest()
+        {
+        }
+
+        public void Leave()
+        {
+            if (_grid != null)
+            {
+                _grid.RemovePassenger(this);
+            }
+
+            _grid = null;
         }
 
         // Start, not Awake: a tile object is instantiated first and moved onto its tile after (PlacedTileObject.Create).
@@ -162,6 +184,11 @@ namespace SS3D.Systems.Furniture
 
             _placed = true;
             Refresh();
+            _grid = GetComponentInParent<ShuttleGrid>();
+            if (_grid != null)
+            {
+                _grid.AddPassenger(this);
+            }
 
             // No per-door tick: LateUpdate runs only while a hole rides this door (Attach turns it back on).
             enabled = _marks.Count > 0;
@@ -186,6 +213,7 @@ namespace SS3D.Systems.Furniture
 
         private void OnDestroy()
         {
+            Leave();
             foreach (Material copy in _copyOf.Values)
             {
                 Destroy(copy);

@@ -33,11 +33,11 @@ namespace SS3D.Systems.Tile.MapEditor.TileGroups
     {
         Room = 0,
 
-        /// <summary>A whole shuttle: open space round its hull is left out, it docks by one of its doors, and it brings its own rooms.</summary>
+        /// <summary>A whole shuttle: open space round its hull is left out, it docks by one of its doors, and all its floor is in a room of its own.</summary>
         Shuttle = 1,
     }
 
-    /// <summary>A room (area) a shuttle brings with it: everything the room form sets.</summary>
+    /// <summary>A room (area) a template brings with it: everything the room form sets.</summary>
     [Serializable]
     public struct TileGroupRoom
     {
@@ -47,8 +47,11 @@ namespace SS3D.Systems.Tile.MapEditor.TileGroups
         public string lighting;
         public ulong access;
 
-        /// <summary>It runs on an APC, for a ship that makes its own power. Off in files that don't say: a shuttle's rooms need none.</summary>
+        /// <summary>It runs on an APC, for a ship that makes its own power. Off in files that don't say: only shuttles had rooms then, and theirs need none.</summary>
         public bool needsPower;
+
+        /// <summary>It floats, with its hull, while nobody edits the map.</summary>
+        public bool isShuttle;
     }
 
     /// <summary>The door a shuttle docks by, and the way out of it.</summary>
@@ -75,8 +78,8 @@ namespace SS3D.Systems.Tile.MapEditor.TileGroups
     /// <summary>
     /// A piece of a station saved to be placed again, on any map: a room, with its walls, machines, their setup, the items
     /// lying there, and the floor's paint. Positions count from the group's south-west corner. Kept as its own file
-    /// (<see cref="TileGroupStore"/>), apart from every map. What belongs to one map stays out: patrol beacons, whose names
-    /// are a map's own, the evac dock, and which room (area) a cell is in, unless the group is a shuttle, whose rooms go where it goes.
+    /// (<see cref="TileGroupStore"/>), apart from every map. Its rooms (areas) go where it goes, set up as they were. What
+    /// belongs to one map stays out: patrol beacons, whose names are a map's own, and the evac dock.
     /// The editor calls one a template.
     /// </summary>
     [Serializable]
@@ -96,6 +99,8 @@ namespace SS3D.Systems.Tile.MapEditor.TileGroups
 
         /// <summary>A shuttle's docking door; meaningless in a room.</summary>
         public TileGroupDock dock;
+
+        /// <summary>The rooms its cells are in. None in a room saved before rooms were kept, or where none was painted.</summary>
         public TileGroupRoom[] rooms = Array.Empty<TileGroupRoom>();
 
         /// <summary>It ships with the game (<see cref="TileGroupStore"/> sets it by the folder it came from).</summary>

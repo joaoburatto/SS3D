@@ -22,5 +22,8 @@ namespace SS3D.Systems.Tile
 
         /// <summary>The room's machines and lights run without power. Older maps omit it: off.</summary>
         public bool needsNoPower;
+
+        /// <summary>The room floats, with its hull. Older maps omit it: off.</summary>
+        public bool isShuttle;
     }
 }

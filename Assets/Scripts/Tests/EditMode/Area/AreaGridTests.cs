@@ -47,8 +47,8 @@ namespace EditorTests
 
             _apcs.Clear();
             _registry = new AreaRegistry();
-            _flood = new AreaFloodFillService(station, query, _maps);
             _painting = new AreaPaintingService(station, query, _registry, _apcs);
+            _flood = new AreaFloodFillService(station, query, _maps, _painting.PaintedHulls);
             _apcs.Add(_shuttleApc = new TestApc(new TileCoord(ShuttleId, 2, 2)));
             _apcs.Add(_stationApc = new TestApc(new TileCoord(TileMapRegistry.StationId, 2, 2)));
         }
@@ -124,6 +124,28 @@ namespace EditorTests
         {
             Flood();
             Assert.IsFalse(_painting.TryPaint(RoomOf(_shuttleApc), new[] { new Vector2Int(1, 1) }, out _, out _));
+        }
+
+        [Test]
+        public void PaintedRoomsTakenAboard_AreNotFlooded_AndTakeTheApcThere_AndComeBack()
+        {
+            Paint(new Vector2Int(2, 2));
+            _apcs.Remove(_stationApc);
+            _painting.PaintedHulls.Add(ShuttleId);
+            Dictionary<Vector2Int, ushort> rooms = _painting.TakeRooms(new[] { new Vector2Int(1, 1), new Vector2Int(2, 2) });
+            Assert.AreEqual(1, rooms.Count);
+            Assert.AreEqual(AreaId.None, AreaAt(_station, 2, 2));
+
+            _painting.PutRooms(_shuttle.Map, rooms, Vector2Int.zero);
+            Flood();
+            _painting.RefreshApcLinks();
+
+            Assert.AreEqual(9, AreaAt(_shuttle, 2, 2));
+            Assert.AreEqual(AreaId.None, AreaAt(_shuttle, 3, 3), "the APC aboard flooded a painted shuttle");
+            Assert.AreEqual(9, RoomOf(_shuttleApc));
+
+            _painting.PutRooms(_station.Map, rooms, Vector2Int.zero);
+            Assert.AreEqual(9, AreaAt(_station, 2, 2));
         }
 
         [Test]

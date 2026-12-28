@@ -20,6 +20,7 @@ using SS3D.Systems.Session;
 using SS3D.Systems.Rounds;
 using SS3D.Systems.ScreenEffects;
 using SS3D.Systems.Settings;
+using SS3D.Systems.Shuttles;
 using SS3D.Systems.StructuralDamage;
 using SS3D.Systems.Testing;
 using SS3D.Systems.Tile.FloorVisuals;
@@ -127,6 +128,8 @@ namespace SS3D.Systems.Bootstrap
             EnsureSubSystem<StructuralDamageSubSystem>();
             // Server-run creatures; inert until a server runs (npcs.md).
             EnsureSubSystem<NpcSubSystem>();
+            // Floats the rooms the map editor marks as shuttles; inert until a server runs (shuttles.md).
+            EnsureSubSystem<ShuttleRoomSubSystem>();
             if (BugReportSubSystem.IsSupported)
             {
                 EnsureSubSystem<BugReportSubSystem>();

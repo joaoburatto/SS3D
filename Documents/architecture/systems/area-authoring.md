@@ -18,7 +18,7 @@ Room controls and Layer View Mode both use `MapEditorView.SwitchRow` via `AddSwi
 - `Assets/Scripts/SS3D/Systems/Area/AreaAuthoring.cs` — AreaSubSystem authoring API, mutation invalidation, map reset
 - `Assets/Scripts/SS3D/Systems/Tile/MapEditor/MapEditorAreaPainting.cs` — drag input, bounded stroke geometry, admin RPCs, creation/stroke undo wrappers
 - `Assets/Scripts/SS3D/Systems/Tile/MapEditor/MapEditorArea.cs` — selection, room metadata RPCs and undo
-- `Assets/Scripts/SS3D/Systems/Tile/MapEditor/UI/MapEditorAreaView.cs` — brush controls, room form (name, Department, Ambience, Lighting, access; dropdowns via `MapEditorChrome.AddAreaFormDropdown`), name labels
+- `Assets/Scripts/SS3D/Systems/Tile/MapEditor/UI/MapEditorAreaView.cs` — brush controls, room form (name, Department, Ambience, Lighting, access, the needs-no-power and Shuttle switches; dropdowns via `MapEditorChrome.AddAreaFormDropdown`), name labels
 - `Assets/Scripts/SS3D/Systems/Tile/MapEditor/Commands/EditAreaPropertiesCommand.cs` — the room form's apply as one server-local undo step
 - `Assets/Scripts/SS3D/Systems/Tile/MapEditor/MapEditorAreaOverlay.cs` — membership mesh and stroke preview
 - `Assets/Scripts/SS3D/Systems/Tile/SavedObjects/SavedAreaRecord.cs` — optional `authored` / `noApc` flags

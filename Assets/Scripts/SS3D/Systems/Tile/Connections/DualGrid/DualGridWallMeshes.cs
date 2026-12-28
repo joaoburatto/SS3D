@@ -31,7 +31,8 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
         /// A tile that also joins something across the run keeps its corner and post pieces instead. A glass
         /// end with steel or nothing behind it (a lone glass wall) draws its posts under the cap instead. A wall with no
         /// side neighbour is a short straight wall closed at both ends (owner, 2026-12-02: "an I with both ends", not a
-        /// pillar), running east–west when <paramref name="loneEastWest"/>, else north–south.
+        /// pillar), running east–west when <paramref name="loneEastWest"/>, else north–south. A kit with
+        /// posts and no caps (the shuttle window) ends in its post anywhere: that closes by itself.
         /// </summary>
         public static uint ShapeOf(DualGridWallKit kit, byte connections, byte otherKinds, byte doorSides, bool loneEastWest = false)
         {
@@ -41,7 +42,7 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
             bool hasPosts = kit != null && kit.Has(DualGridQuarter.PostE);
             bool hasEnds = kit != null && kit.Has(DualGridQuarter.EndE);
             bool padded = hasCaps && hasPosts && hasEnds && kit.Has(DualGridQuarter.StopE);
-            bool capFreeEnds = hasCaps && (hasPosts || !hasEnds);
+            bool closesFreeEnds = hasEnds ? hasCaps && hasPosts : hasCaps || hasPosts;
 
             // First what each corner means, and which sides end a run (a free end, or an airlock).
             DualGridQuarter[] picks = new DualGridQuarter[DualGridQuarterPicker.Corners];
@@ -65,7 +66,7 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
                 {
                     picked = Padded(picked, corner, connections, posts, endSides);
                 }
-                else if (capFreeEnds && picked is DualGridQuarter.EndE or DualGridQuarter.EndN)
+                else if (closesFreeEnds && picked is DualGridQuarter.EndE or DualGridQuarter.EndN)
                 {
                     bool east = picked == DualGridQuarter.EndE;
                     picked = hasPosts
@@ -83,13 +84,8 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
             for (int corner = 0; corner < DualGridQuarterPicker.Corners; corner++)
             {
                 shape = DualGridQuarterPicker.WithCaps(shape, corner,
-                    DualGridQuarterPicker.CapsEast(doorSides, corner) || (capFreeEnds && picks[corner] == DualGridQuarter.EndE),
-                    DualGridQuarterPicker.CapsNorth(doorSides, corner) || (capFreeEnds && picks[corner] == DualGridQuarter.EndN));
-                if (kit.HasDoorCaps)
-                {
-                    shape = DualGridQuarterPicker.WithDoorCaps(shape, corner,
-                        DualGridQuarterPicker.CapsEast(doorSides, corner), DualGridQuarterPicker.CapsNorth(doorSides, corner));
-                }
+                    DualGridQuarterPicker.CapsEast(doorSides, corner) || (closesFreeEnds && picks[corner] == DualGridQuarter.EndE),
+                    DualGridQuarterPicker.CapsNorth(doorSides, corner) || (closesFreeEnds && picks[corner] == DualGridQuarter.EndN));
             }
 
             return shape;
@@ -212,7 +208,7 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
             if (source == null)
                 return null;
 
-            Matrix4x4 sink = kit.Clear ? Matrix4x4.Scale(new Vector3(1f, ClearHeight, 1f)) : Matrix4x4.identity;
+            Matrix4x4 sink = SinkOf(kit);
             Mesh mesh = new()
             {
                 name = $"{kit.name} {piece} {90 * turns}",
@@ -259,7 +255,7 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
 
         /// <summary>The frame for <paramref name="shape"/>; <paramref name="outside"/> has a bit per corner that faces outside a shuttle (<see cref="DualGridOutside"/>).</summary>
         public static Mesh Frame(DualGridWallKit kit, uint shape, byte outside = 0) =>
-            Get(kit, shape, false, kit != null && kit.HasOutside ? outside : (byte)0);
+            Get(kit, shape, false, kit != null && kit.IsHull ? outside : (byte)0);
 
         /// <summary>The glass for <paramref name="shape"/>, or null when the kit has none there (a steel kit, a filled top).</summary>
         public static Mesh Pane(DualGridWallKit kit, uint shape) => Get(kit, shape, true, 0);
@@ -270,15 +266,20 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
         /// </summary>
         private const float ClearHeight = 0.9975f;
 
+        /// <summary>A hull window stands as high as its walls, whose ends are flat: none reaches into its tile.</summary>
+        private static Matrix4x4 SinkOf(DualGridWallKit kit) =>
+            kit.Clear && !kit.IsHull ? Matrix4x4.Scale(new Vector3(1f, ClearHeight, 1f)) : Matrix4x4.identity;
+
         /// <summary>
         /// Merges the pieces of <paramref name="shape"/>; not cached (recipes bake the lone wall with it). A kit with
         /// whole-tile frames draws the one its sides pick (<see cref="TileFrameOf"/>) with its quarters' frames, if it has any:
-        /// the shuttle window's floor under its frame, or the grille under it in its set.
+        /// the glass panel's floor, or the grille under a window in its set. A hull piece adds its floor at the corners not
+        /// in <paramref name="outside"/>.
         /// </summary>
         public static Mesh Build(DualGridWallKit kit, uint shape, bool pane, byte outside = 0)
         {
             List<CombineInstance> parts = new(DualGridQuarterPicker.Corners * 2);
-            Matrix4x4 sink = kit.Clear ? Matrix4x4.Scale(new Vector3(1f, ClearHeight, 1f)) : Matrix4x4.identity;
+            Matrix4x4 sink = SinkOf(kit);
             if (!pane && kit.HasTileFrames)
             {
                 DualGridTilePiece piece = TileFrameOf(shape, out int turns);
@@ -288,19 +289,13 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
             for (int corner = 0; corner < DualGridQuarterPicker.Corners; corner++)
             {
                 Matrix4x4 turn = sink * Matrix4x4.Rotate(Quaternion.Euler(0f, 90f * corner, 0f));
-                bool faces = (outside & (1 << corner)) != 0;
-                Add(parts, kit, DualGridQuarterPicker.At(shape, corner), pane, faces, turn);
-
-                // A door cap is a solid wall's end: at full height, over the sunk window it closes, and with no glass.
-                Matrix4x4 full = Matrix4x4.Rotate(Quaternion.Euler(0f, 90f * corner, 0f));
-                if (DualGridQuarterPicker.IsDoorCapEast(shape, corner))
-                    AddMesh(parts, pane ? null : kit.DoorCapEast, full);
-                else if (DualGridQuarterPicker.HasCapEast(shape, corner))
-                    Add(parts, kit, DualGridQuarter.CapE, pane, faces, turn);
-                if (DualGridQuarterPicker.IsDoorCapNorth(shape, corner))
-                    AddMesh(parts, pane ? null : kit.DoorCapNorth, full);
-                else if (DualGridQuarterPicker.HasCapNorth(shape, corner))
-                    Add(parts, kit, DualGridQuarter.CapN, pane, faces, turn);
+                if (!pane && (outside & (1 << corner)) == 0)
+                    AddMesh(parts, kit.RoomFloor, turn);
+                Add(parts, kit, DualGridQuarterPicker.At(shape, corner), pane, turn);
+                if (DualGridQuarterPicker.HasCapEast(shape, corner))
+                    Add(parts, kit, DualGridQuarter.CapE, pane, turn);
+                if (DualGridQuarterPicker.HasCapNorth(shape, corner))
+                    Add(parts, kit, DualGridQuarter.CapN, pane, turn);
             }
 
             if (parts.Count == 0)
@@ -364,12 +359,8 @@ namespace SS3D.Systems.Tile.Connections.DualGrid
                 parts.Add(new CombineInstance { mesh = source, transform = turn });
         }
 
-        private static void Add(List<CombineInstance> parts, DualGridWallKit kit, DualGridQuarter quarter, bool pane, bool outside, Matrix4x4 turn)
-        {
-            Mesh source = pane ? kit.PaneOf(quarter) : kit.FrameOf(quarter, outside);
-            if (source != null)
-                parts.Add(new CombineInstance { mesh = source, transform = turn });
-        }
+        private static void Add(List<CombineInstance> parts, DualGridWallKit kit, DualGridQuarter quarter, bool pane, Matrix4x4 turn) =>
+            AddMesh(parts, pane ? kit.PaneOf(quarter) : kit.FrameOf(quarter), turn);
 
         private static Mesh Get(DualGridWallKit kit, uint shape, bool pane, byte outside)
         {
